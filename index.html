@@ -115,7 +115,7 @@ details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;alig
   <div class="viewpick" id="viewPick"></div>
   <button class="btn" id="startBtn">Start technique review</button>
   <button class="btn ghost" id="progBtn">My progress</button>
-  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v7</span></p>
+  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v8</span></p>
 </section>
 
 <section id="live" class="view">
@@ -739,7 +739,7 @@ function finishRep(ev){
 function recent(){try{return JSON.parse(localStorage.getItem('mfc-recent')||'[]')}catch(_){return []}}
 function pushRecent(n){const r=[n,...recent().filter(x=>x!==n)].slice(0,6);try{localStorage.setItem('mfc-recent',JSON.stringify(r))}catch(_){}}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function pick(name,p){exName=name;pat=p||findLib(name)?.p||classify(name);setView=firstView(pat);$('exSearch').value='';$('exList').hidden=true;renderSetup()}
+function pick(name,p){const same=name===exName&&(!p||p===pat);exName=name;pat=p||findLib(name)?.p||classify(name);if(!same)setView=firstView(pat);/* re-tapping the same exercise keeps the chosen angle */$('exSearch').value='';$('exList').hidden=true;renderSetup()}
 function renderSetup(){
   const quick=[...new Set([...recent(),'Seated Chest Press (Pin Loaded)','Leg Press','Lat Pulldown Wide Grip'])].slice(0,6);
   $('quick').innerHTML=quick.map(n=>`<button class="chip" data-q="${esc(n)}" aria-pressed="${n===exName}">${esc(n)}</button>`).join('');
@@ -796,10 +796,17 @@ function show(v){for(const s of document.querySelectorAll('.view'))s.classList.t
 
 // ---------- Voice ----------
 // Plays Loz's ElevenLabs clips from voice/<key>.mp3, falls back to the phone's voice if a clip is missing
-const clip=new Audio();clip.preload='auto';let queue=[],clipsOk=true;
-function tts(keys){if(!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(keys.map(T).join(' '));
-  const v=speechSynthesis.getVoices().find(v=>/en-AU/i.test(v.lang));if(v)u.voice=v;u.rate=1.05;speechSynthesis.speak(u)}catch(_){}}
-function playNext(){const k=queue.shift();if(!k)return;clip.src=`voice/${k}.mp3`;
+const clip=new Audio();clip.preload='auto';let queue=[],clipsOk=false;
+// Only use recorded clips once they're actually uploaded; until then the phone's own voice speaks
+fetch('voice/intro.mp3',{method:'HEAD',cache:'no-store'}).then(r=>{clipsOk=r.ok}).catch(()=>{clipsOk=false});
+const hasTTS='speechSynthesis' in window;
+function tts(keys){if(!hasTTS)return;try{
+  if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(keys.map(T).join(' '));
+  const vs=speechSynthesis.getVoices(),v=vs.find(v=>/en-AU/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang));if(v)u.voice=v;
+  u.lang='en-AU';u.rate=1.05;u.volume=1;speechSynthesis.speak(u)}catch(_){}}
+if(hasTTS){try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices()}catch(_){}}
+function playNext(){const k=queue.shift();if(!k)return;clip.src=`voice/${k}.mp3`;clip.volume=1;
   clip.play().catch(()=>{clipsOk=false;tts([k,...queue]);queue=[]})}
 clip.addEventListener('ended',playNext);
 function say(keys,append){if(!voice)return;keys=keys.filter(Boolean);if(!clipsOk)return tts(keys);
@@ -852,8 +859,10 @@ async function loop(){
 }
 $('startBtn').addEventListener('click',async()=>{
   try{localStorage.setItem('mfc-name',$('name').value.trim())}catch(_){}
-  pushRecent(exName);resetEngine();techFrames=[];snapBest=null;lastSpoken=null;cleanRun=0;stage='check';okSince=0;lastNag={k:null,t:0};$('gate').hidden=false;$('light').className='light';$('light').textContent='Getting your camera set up…';$('repCount').textContent='0';
-  clipsOk=true;say(['intro']);
+  pushRecent(exName);resetEngine();techFrames=[];snapBest=null;lastSpoken=null;cleanRun=0;stage='check';okSince=0;lastNag={k:null,t:0};$('gate').hidden=false;$('light').className='light';$('light').textContent=setView==='front'?'Front-on set: face the camera, head to toe in frame':setView==='side'?'Side-on set: turn side-on, head to toe in frame':'Getting your camera set up…';$('repCount').textContent='0';
+  if(hasTTS&&!clipsOk){try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(' '))}catch(_){}}   // unlock speech inside the tap
+  say(['intro']);
+  if(!hasTTS&&!clipsOk)$('status').textContent='Voice cues need Safari or Chrome, not an in-app browser';
   show('live');$('status').textContent='Warming up the AI coach…';
   try{
     if(!pose){pose=new Pose({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/${f}`});
@@ -867,10 +876,10 @@ function flushReps(){const t=performance.now()/1000;if(!activeSig)return;
   if(evs.length===2&&Math.abs(evs[0].ev.t-evs[1].ev.t)<.9)evs.pop();
   for(const e of evs){if(lastEvt&&lastEvt.side!==e.s&&e.ev.t-lastEvt.t<.9)continue;finishRep(e.ev)}}
 $('flipBtn').addEventListener('click',async()=>{facing=facing==='user'?'environment':'user';try{await startCam()}catch(e){console.error(e)}});
-$('muteBtn').addEventListener('click',()=>{voice=!voice;$('muteBtn').textContent=voice?'Voice on':'Voice off';if(!voice){queue=[];try{clip.pause();speechSynthesis.cancel()}catch(_){}}});
+$('muteBtn').addEventListener('click',()=>{voice=!voice;$('muteBtn').textContent=voice?'Voice on':'Voice off';if(voice)say(['ready']);if(!voice){queue=[];try{clip.pause();speechSynthesis.cancel()}catch(_){}}});
 $('endBtn').addEventListener('click',()=>{running=false;flushReps();if(reps.length)say(['set_done'],true);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;report()});
-$('againBtn').addEventListener('click',()=>show('setup'));
-$('nextViewBtn').addEventListener('click',()=>{setView='front';renderSetup();show('setup')});
+$('againBtn').addEventListener('click',()=>{renderSetup();show('setup')});
+$('nextViewBtn').addEventListener('click',()=>{setView='front';renderSetup();$('startBtn').click()});   // straight into the front-on set
 
 // ---------- Report ----------
 let reportText='',reportHead=[],saved=false,curScore=0;
@@ -931,7 +940,7 @@ function fullReport(){const kg=+$('kg').value||0,rp=+$('repsIn').value||0;
 if(location.hash==='#selftest')window.__mfc={onFrame,classify,LIB,PAT,
   set:(name,p,lim)=>{exName=name;pat=p||findLib(name)?.p||classify(name);limits=new Set(lim||[]);resetEngine();techFrames=[];snapBest=null;stage='review'},
   gate:(view)=>{stage='check';okSince=0;setView=view||firstView(pat);return ()=>({stage,light:$('light').textContent})},
-  report,inject:a=>{reps=a},
+  report,inject:a=>{reps=a},view:()=>setView,light:()=>$('light').textContent,
   end:t=>{if(activeSig){const evs=['L','R'].map(s=>({s,ev:counters[activeSig][s].flush(t)})).filter(x=>x.ev);
     if(evs.length===2&&Math.abs(evs[0].ev.t-evs[1].ev.t)<.9)evs.pop();for(const e of evs)finishRep(e.ev)}return {n:reps.length,sig:activeSig,flags:reps.map(r=>r.flags),tech:reps.map(r=>r.tech)}}};
 $('imgBtn').addEventListener('click',()=>reviewImage());
