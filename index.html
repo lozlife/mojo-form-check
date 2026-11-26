@@ -84,7 +84,7 @@ td.r{text-align:right;white-space:nowrap}
   <div class="tips" id="tips"></div>
   <button class="btn" id="startBtn">Start live form check</button>
   <button class="btn ghost" id="progBtn">My progress</button>
-  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know.</p>
+  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v4</span></p>
 </section>
 
 <section id="live" class="view">
@@ -189,7 +189,7 @@ const VOICE_LINES=/*VOICE_LINES*/{
 }/*END_VOICE_LINES*/;
 // ---------- Exercise rules (tune these numbers to match Loz's coaching) ----------
 const EX = {
-  chest:{name:'Chest press',vars:['Pin-loaded','Plate-loaded'],joint:'elbow',start:'flexed',ecc:'toFlexed',hi:135,lo:120,
+  chest:{name:'Chest press',vars:['Pin-loaded','Plate-loaded'],joint:'elbow',start:'flexed',ecc:'toFlexed',sig:'reachArm',minR:.18,jump:.12,
     tips:['Prop your phone side-on to the machine, about 2 to 3 metres away','Get your whole upper body and arms in frame','Do a light warm-up rep first so the AI can find you'],
     checks:r=>{const f=[];
       if(r.max<155)f.push('chest_out');
@@ -197,7 +197,7 @@ const EX = {
       if(r.leanRange>12)f.push('chest_pad');
       if(r.eccT<1)f.push('chest_slow');
       return f}},
-  leg:{name:'Leg press',vars:['Horizontal','45 degree'],joint:'knee',start:'extended',ecc:'toFlexed',hi:145,lo:125,
+  leg:{name:'Leg press',vars:['Horizontal','45 degree'],joint:'knee',start:'extended',ecc:'toFlexed',sig:'reachLeg',minR:.15,jump:.12,
     tips:['Prop your phone side-on, level with the seat, about 2 to 3 metres away','Landscape works best so your hips, knees and ankles are all in frame','Do a light warm-up rep first so the AI can find you'],
     checks:r=>{const f=[];
       if(r.max>172)f.push('leg_lock');
@@ -205,8 +205,8 @@ const EX = {
       if(r.hipMin<45)f.push('leg_deep');
       if(r.eccT<1)f.push('leg_slow');
       return f}},
-  lat:{name:'Lat pulldown',vars:['Wide grip','Underhand grip','Neutral V-bar'],joint:'elbow',start:'extended',ecc:'toExtended',hi:135,lo:120,
-    tips:['Prop your phone side-on, about 2 to 3 metres away','Get your hips, shoulders and the bar in frame','Do a light warm-up rep first so the AI can find you'],
+  lat:{name:'Lat pulldown',vars:['Wide grip','Underhand grip','Neutral V-bar'],joint:'elbow',start:'extended',ecc:'toExtended',sig:'wristHeight',minR:.45,jump:.25,
+    tips:['Prop your phone side-on or in front, about 2 to 3 metres away','Make sure your hands and the bar stay in frame right at the top','Do a light warm-up rep first so the AI can find you'],
     checks:r=>{const f=[];
       if(r.min>90)f.push('lat_chest');
       if(r.max<150)f.push('lat_stretch');
@@ -222,6 +222,7 @@ const T=k=>VOICE_LINES[k]||k;
 const $=id=>document.getElementById(id);
 let ex='chest',variant=EX.chest.vars[0],facing='environment',voice=true,stream=null,running=false,pose=null,busy=false;
 let side=null,phase=null,cur=null,reps=[],lastSeen=0,lostSince=0,lastLostSay=0,emaA=null,emaL=null;
+let sBuf=[],sHist=[],emaS=null,candPh=null,candSince=0,sLast=null,glitch=0;
 
 // ---------- Setup screen ----------
 function renderSetup(){
@@ -257,7 +258,7 @@ function cue(t,good){const c=$('cue');c.textContent=t;c.classList.toggle('good',
 
 // ---------- Rep logic ----------
 function onFrame(lm,W,H){
-  const now=performance.now()/1000,cfg=EX[ex];
+  const now=arguments[3]??performance.now()/1000,cfg=EX[ex];
   const vis=s=>Object.values(IDX[s]).reduce((t,i)=>t+(lm[i].visibility||0),0);
   if(!side||now-lastSeen>2)side=vis('L')>=vis('R')?'L':'R';
   const I=IDX[side],P=k=>({x:lm[I[k]].x*W,y:lm[I[k]].y*H,v:lm[I[k]].visibility||0});
@@ -268,16 +269,34 @@ function onFrame(lm,W,H){
   const raw=cfg.joint==='elbow'?ang(P('sh'),P('el'),P('wr')):ang(P('hip'),P('kn'),P('an'));
   const rawL=lean(P('sh'),P('hip')),hipA=ang(P('sh'),P('hip'),P('kn'));
   emaA=emaA==null?raw:emaA*.6+raw*.4;emaL=emaL==null?rawL:emaL*.7+rawL*.3;
-  const a=emaA,ph=a>cfg.hi?'extended':a<cfg.lo?'flexed':null;
+  const a=emaA;
+  // Rep signal: a movement measure that survives a mis-tracked wrist better than the elbow angle
+  const D=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y)||1;
+  let sr;
+  if(cfg.sig==='wristHeight')sr=(P('sh').y-P('wr').y)/D(P('sh'),P('hip'));          // bar height vs shoulder, in torso lengths
+  else if(cfg.sig==='reachArm')sr=D(P('sh'),P('wr'))/(D(P('sh'),P('el'))+D(P('el'),P('wr'))); // 1 = arms straight
+  else sr=D(P('hip'),P('an'))/(D(P('hip'),P('kn'))+D(P('kn'),P('an')));                // 1 = legs straight
+  // a hand or foot can't teleport: hold the last good value unless the jump sticks for 4 frames
+  if(sLast!=null&&Math.abs(sr-sLast)>cfg.jump&&++glitch<4)sr=sLast;else{glitch=0;sLast=sr}
+  sBuf.push(sr);if(sBuf.length>5)sBuf.shift();
+  const med=[...sBuf].sort((x,y)=>x-y)[sBuf.length>>1];                               // median kills one-frame glitches
+  emaS=emaS==null?med:emaS*.5+med*.5;const sv=emaS;
+  sHist.push([now,sv]);while(sHist.length&&now-sHist[0][0]>8)sHist.shift();
+  const vals=sHist.map(h=>h[1]).sort((x,y)=>x-y),p10=vals[Math.floor(vals.length*.1)],p90=vals[Math.floor(vals.length*.9)],rng=p90-p10;
   if(cur){cur.min=Math.min(cur.min,a);cur.max=Math.max(cur.max,a);cur.leanMin=Math.min(cur.leanMin,emaL);cur.leanMax=Math.max(cur.leanMax,emaL);cur.hipMin=Math.min(cur.hipMin,hipA);cur.tr.push([now,a])}
-  if(cur&&cur.pend){const ext=cfg.start==='extended';cur.pe=ext?Math.max(cur.pe,a):Math.min(cur.pe,a);
-    if(now-cur.pend>.8||(ext?a<cur.pe-8:a>cur.pe+8)||ph!==cfg.start){finishRep();cur=newRep(now,a,hipA)}}
-  if(ph&&ph!==phase){
-    phase=ph;
-    if(ph===cfg.start){
-      if(cur&&cur.visited){cur.pend=now;cur.pe=a} // wait for the end of the movement before scoring
+  if(rng<cfg.minR)return {I,a};                                                        // not enough movement yet to judge
+  const hiT=p10+.65*rng,loT=p10+.35*rng,cand=sv>hiT?'extended':sv<loT?'flexed':null;
+  if(cur&&cur.pend){const ext=cfg.start==='extended';cur.pe=ext?Math.max(cur.pe,sv):Math.min(cur.pe,sv);
+    if(now-cur.pend>.6||(ext?sv<cur.pe-.1*rng:sv>cur.pe+.1*rng)||(cand&&cand!==cfg.start)){finishRep(now);cur=newRep(now,a,hipA)}}
+  // a new position only counts once it has been held for a fifth of a second
+  if(!cand||cand===phase){candPh=null}
+  else if(candPh!==cand){candPh=cand;candSince=now}
+  else if(now-candSince>=.2){
+    const first=phase==null;phase=cand;candPh=null;
+    if(cand===cfg.start){
+      if(cur&&cur.visited){cur.pend=now;cur.pe=sv}
       else cur=newRep(now,a,hipA);
-    }else if(cur)cur.visited=true;
+    }else{if(!cur&&first)cur=newRep(now,a,hipA);if(cur)cur.visited=true}
   }
   return {I,a};
 }
@@ -293,7 +312,8 @@ function eccTime(tr,dir){
   return 9;
 }
 function newRep(now,a,hipA){return {min:a,max:a,leanMin:emaL,leanMax:emaL,hipMin:hipA,eccT:9,visited:false,pend:0,t0:now,tr:[[now,a]]}}
-function finishRep(){
+function finishRep(now){
+  if(now!=null&&now-cur.t0<1)return;                // too quick to be a real rep
   const cfg=EX[ex],r={...cur,leanRange:cur.leanMax-cur.leanMin};r.eccT=eccTime(cur.tr,cfg.ecc);delete r.tr;delete r.pend;delete r.pe;r.flags=cfg.checks(r);
   r.score=Math.max(25,100-25*r.flags.length);reps.push(r);$('repCount').textContent=reps.length;
   const n=reps.length,rk=n<=25?`rep${n}`:null;
@@ -331,7 +351,7 @@ async function loop(){
 }
 $('startBtn').addEventListener('click',async()=>{
   try{localStorage.setItem('mfc-name',$('name').value.trim())}catch(_){}
-  reps=[];cur=null;phase=null;side=null;emaA=emaL=null;$('repCount').textContent='0';
+  reps=[];cur=null;phase=null;side=null;emaA=emaL=null;sBuf=[];sHist=[];emaS=null;candPh=null;sLast=null;glitch=0;$('repCount').textContent='0';
   clipsOk=true;say(['intro_'+ex]);
   show('live');$('status').textContent='Warming up the AI coach…';
   try{
@@ -372,6 +392,7 @@ let reportHead=[],saved=false,curScore=0;
 function setReportScore(a){curScore=a}
 function fullReport(){const kg=+$('kg').value||0,rp=+$('repsIn').value||0;
   return [...reportHead,kg?`Weight ${kg} kg, volume ${fmt(kg*rp)} kg`:'',reportText].filter(Boolean).join('\n')}
+if(location.hash==='#selftest')window.__mfc={onFrame,set:k=>{ex=k;variant=EX[k].vars[0];reps=[];cur=null;phase=null;side=null;emaA=emaL=null;sBuf=[];sHist=[];emaS=null;candPh=null;sLast=null;glitch=0},end:()=>{if(cur&&cur.pend)finishRep();return reps.length}};
 $('copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(fullReport());$('copyBtn').textContent='Copied! Paste it in MyPTHub'}catch(_){$('copyBtn').textContent='Copy blocked, screenshot instead'}
   setTimeout(()=>$('copyBtn').textContent='Copy report for MyPTHub',2500)});
 
