@@ -47,3 +47,9 @@ If a clip is missing, the app falls back to the phone's built-in voice for that 
 - Live cues in Loz's voice: the main fix after a rep, not repeated every rep; praise on clean reps now and then.
 - Report: freeze frame of each rep at the working end with body lines and a plumb line, best vs needs-work frames, fixes grouped by category, save as an image or copy as text for MyPTHub.
 - Joint angles (depth, lockout) are only judged side-on, except overhead pressing, pulldowns and raises; knee tracking, hip shift and arm symmetry need a front-on view.
+
+## Filming guide and green light (v7)
+- Before every set the app shows a "How to film" guide for the chosen exercise: phone orientation (portrait or landscape), hip height, 2 to 3 metres, which angle and why, lighting and clothing.
+- Movements that need both angles (squats, lunges, leg press, bridges) prompt one set side-on and one front-on.
+- After tapping start, a green-light check makes sure the whole body (and hands for overhead work) is in frame, they're the right distance, facing the right way and the light is OK, with spoken fixes, before the review begins.
+- mojo-dojo-badge.png is The Mojo Dojo logo in a circle, used in the header and as the home-screen icon.

@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mojo Technique Review</title>
+<link rel="icon" href="mojo-dojo-badge.png">
+<link rel="apple-touch-icon" href="mojo-dojo-badge.png">
+<meta name="apple-mobile-web-app-title" content="Mojo Review">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -15,7 +18,7 @@ html,body{margin:0;background:var(--k);color:var(--w);font:16px/1.5 Gotham,Monts
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 h1,h2,h3{letter-spacing:-1px;line-height:1.05;margin:0}
 .wrap{max-width:720px;margin:0 auto;padding:20px 16px 40px}
-header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:18px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:18px}.badge{width:64px;height:64px;border-radius:50%;flex:none}header small{display:block;margin-top:4px}
 header h1{font-size:28px;font-weight:900}header h1 span{color:var(--y)}
 header small{color:var(--g)}
 .view{display:none}.view.on{display:block}
@@ -37,6 +40,13 @@ input:focus,button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 .picked h3{font-size:22px}
 .picked select{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:2px solid #333;background:#111;color:var(--w);margin-top:6px}
 .linkbtn{border:0;background:transparent;color:var(--y);font:inherit;font-weight:700;padding:10px 0;cursor:pointer;min-height:44px;text-decoration:underline}
+.filmsteps{counter-reset:s;list-style:none;padding:0;margin:8px 0 0}.filmsteps li{counter-increment:s;position:relative;padding:6px 0 6px 38px}
+.filmsteps li::before{content:counter(s);position:absolute;left:0;top:6px;width:26px;height:26px;border-radius:50%;background:var(--y);color:#111;font-weight:900;display:grid;place-items:center;font-size:14px}
+.filmpic{display:block;width:100%;max-width:340px;margin:10px auto 4px}
+.viewpick{margin-top:12px}
+.gate{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;pointer-events:none}
+.gate .light{margin:0 12px 70px;background:rgba(17,17,17,.85);border:3px solid var(--p);border-radius:16px;padding:12px 16px;font-weight:800;font-size:18px;text-align:center}
+.gate .light.ok{border-color:var(--y);color:var(--y)}
 .tips{background:#1b1b1b;border-left:4px solid var(--y);border-radius:12px;padding:12px 14px;margin-top:18px}
 .tips ul{margin:6px 0 0;padding-left:20px}
 .btn{display:block;width:100%;border:0;border-radius:14px;padding:16px;font:inherit;font-size:18px;font-weight:900;cursor:pointer;margin-top:20px;background:var(--y);color:var(--k);min-height:52px}
@@ -89,7 +99,7 @@ details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;alig
 </head>
 <body>
 <div class="wrap">
-<header><h1>Mojo <span>Technique Review</span></h1><small>by The Mojo Mentor®</small></header>
+<header><img class="badge" src="mojo-dojo-badge.png" alt="The Mojo Dojo®" width="64" height="64"><div><h1>Mojo <span>Technique Review</span></h1><small>The Mojo Dojo® · by The Mojo Mentor®</small></div></header>
 
 <section id="setup" class="view on">
   <label class="f" for="name">Your name</label>
@@ -102,9 +112,10 @@ details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;alig
   <div class="chips" id="quick" style="margin-top:10px"></div>
   <div class="picked" id="picked"></div>
   <div class="tips" id="tips"></div>
+  <div class="viewpick" id="viewPick"></div>
   <button class="btn" id="startBtn">Start technique review</button>
   <button class="btn ghost" id="progBtn">My progress</button>
-  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v6</span></p>
+  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v7</span></p>
 </section>
 
 <section id="live" class="view">
@@ -112,6 +123,7 @@ details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;alig
     <video id="video" playsinline muted></video>
     <canvas id="canvas"></canvas>
     <div class="hud"><div class="reps">REP<b id="repCount">0</b></div><div class="status" id="status">Warming up the AI coach…</div></div>
+    <div class="gate" id="gate"><div class="light" id="light">Getting your camera set up…</div></div>
     <div class="cue hide" id="cue"></div>
   </div>
   <div class="row">
@@ -144,6 +156,7 @@ details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;alig
   <button class="btn pink" id="imgBtn">Save review as an image</button>
   <button class="btn" id="copyBtn">Copy review text for MyPTHub</button>
   <p class="small">Paste it into your MyPTHub chat with Loz, or screenshot this screen and send it through.</p>
+  <button class="btn" id="nextViewBtn" hidden>Now film a set front-on</button>
   <button class="btn ghost" id="againBtn">Do another set</button>
 </section>
 
@@ -209,6 +222,13 @@ const VOICE_LINES=/*VOICE_LINES*/{
  "sy_hip_shift": "Sit back evenly, you're shifting to one side.",
  "sy_even_arms": "Keep both arms working together, one side's lagging.",
  "sy_level": "Keep your shoulders level.",
+ "ready": "You're good to go. Start whenever you're ready.",
+ "frame_back": "Step back a little so I can see all of you.",
+ "frame_closer": "Come a bit closer to the camera.",
+ "frame_side": "Turn side-on to the camera.",
+ "frame_front": "Turn to face the camera.",
+ "frame_dark": "It's a bit dark, find some better light.",
+ "frame_hands": "Make sure I can see your hands at the top.",
  "praise1": "Beautiful rep.",
  "praise2": "That's the one.",
  "praise3": "Clean as a whistle.",
@@ -265,6 +285,14 @@ const PAT={
  core:{label:'Core (crunch, sit up, leg raise)',sig:'hip',ang:'hip',ecc:null,tip:SIDE_TIP,checks:r=>[]},
  auto:{label:'Auto detect (anything else)',sig:'auto',ang:null,ecc:null,tip:'Film from wherever the moving joints are easiest to see, 2 to 3 metres away, whole body in frame',checks:r=>[]}
 };
+
+// How to film each pattern: view = side, front, or both (one set each); land = landscape is better
+const FILM={squat:{view:'both'},lunge:{view:'both'},legpress:{view:'both',land:1},hinge:{view:'side'},bridge:{view:'both',land:1},
+  hpush:{view:'side',land:1},chestm:{view:'side'},vpush:{view:'front',hands:1},vpull:{view:'front',hands:1},hpull:{view:'side',land:1},
+  curl:{view:'side'},triext:{view:'side'},raise:{view:'front',hands:1},legext:{view:'side'},legcurl:{view:'side',land:1},calf:{view:'side'},core:{view:'side',land:1},auto:{view:'any'}};
+const WHY={side:'Side-on shows depth, posture, bar path and lockout.',front:'Front-on shows knees tracking, hips shifting and whether both sides work evenly.'};
+let setView='side';   // which angle this set is being filmed from
+const firstView=p=>({both:'side',any:'any'}[FILM[p].view]||FILM[p].view);
 
 // Body measures. Each is scale-free so it works at any distance; f returns the value, need lists the joints it uses.
 const D=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y)||1;
@@ -631,9 +659,33 @@ function techAgg(){const vals={},all={};
   if(all.front)out.front=all.front.reduce((x,y)=>x+y,0)/all.front.length>.5;
   techFrames=[];return out}
 
+// ---------- Green light: check framing before the review starts ----------
+let stage='check',okSince=0,lastNag={k:null,t:0},bright=128;
+function frameCheck(lm,W,H){
+  const t=arguments[3]??performance.now()/1000,F=FILM[pat];
+  const V=i=>(lm[i].visibility||0)>=.5,IN=i=>lm[i].x>.02&&lm[i].x<.98&&lm[i].y>.01&&lm[i].y<.99;
+  const side=s=>IDX[s],need=['sh','hip','kn','an'].concat((F.hands||['vpush','vpull','raise','curl','hpush','hpull','chestm','triext'].includes(pat))?['wr']:[]);
+  const okSide=s=>need.every(k=>V(side(s)[k])&&IN(side(s)[k]));
+  let issue=null;
+  const anyVis=['L','R'].some(s=>['sh','hip'].every(k=>V(side(s)[k])));
+  if(!anyVis)issue='frame_back';
+  else if(!['L','R'].some(okSide))issue=F.hands&&['L','R'].some(s=>['sh','hip','kn','an'].every(k=>V(side(s)[k])))?'frame_hands':'frame_back';
+  else{const ys=[0,7,8,27,28,31,32].filter(V).map(i=>lm[i].y),h=Math.max(...ys)-Math.min(...ys);if(h<.4)issue='frame_closer'}
+  if(!issue&&setView!=='any'){const L=lm[11],R=lm[12],hp=lm[23],tor=Math.hypot((L.x-hp.x)*W,(L.y-hp.y)*H)||1,w=Math.abs(L.x-R.x)*W/tor;
+    if(setView==='side'&&w>.45)issue='frame_side';else if(setView==='front'&&w<.3)issue='frame_front'}
+  if(!issue&&bright<45)issue='frame_dark';
+  const light=$('light');
+  if(issue){okSince=0;light.className='light';light.textContent=T(issue).replace(/\.$/,'');
+    if(lastNag.k!==issue||t-lastNag.t>7){say([issue]);lastNag={k:issue,t}}}
+  else{if(!okSince)okSince=t;const left=Math.max(0,1.5-(t-okSince));light.className='light ok';light.textContent=left>0?'Hold still… green light coming':'Green light!';
+    if(t-okSince>=1.5){stage='review';resetEngine();techFrames=[];snapBest=null;say(['ready']);$('gate').hidden=true;
+      $('status').textContent=`${exName} · ${setView==='any'?'':setView==='side'?'side-on · ':'front-on · '}reviewing`}}
+}
+
 // ---------- Per frame ----------
 function onFrame(lm,W,H){
   const t=arguments[3]??performance.now()/1000,P0=PAT[pat];
+  if(stage==='check'){frameCheck(lm,W,H,t);return null}
   const sigs=P0.sig==='auto'?AUTO_SIGS:[P0.sig];
   let seen=false,events=[],best={side:null,score:-1,P:null};const Ps={};
   for(const side of ['L','R']){
@@ -687,7 +739,7 @@ function finishRep(ev){
 function recent(){try{return JSON.parse(localStorage.getItem('mfc-recent')||'[]')}catch(_){return []}}
 function pushRecent(n){const r=[n,...recent().filter(x=>x!==n)].slice(0,6);try{localStorage.setItem('mfc-recent',JSON.stringify(r))}catch(_){}}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function pick(name,p){exName=name;pat=p||findLib(name)?.p||classify(name);$('exSearch').value='';$('exList').hidden=true;renderSetup()}
+function pick(name,p){exName=name;pat=p||findLib(name)?.p||classify(name);setView=firstView(pat);$('exSearch').value='';$('exList').hidden=true;renderSetup()}
 function renderSetup(){
   const quick=[...new Set([...recent(),'Seated Chest Press (Pin Loaded)','Leg Press','Lat Pulldown Wide Grip'])].slice(0,6);
   $('quick').innerHTML=quick.map(n=>`<button class="chip" data-q="${esc(n)}" aria-pressed="${n===exName}">${esc(n)}</button>`).join('');
@@ -697,7 +749,28 @@ function renderSetup(){
     <button class="linkbtn" id="linkBtn">Copy link to this exercise for MyPTHub</button>
     <div class="small" style="margin-top:6px">Range limits (optional). Tap any joint with a restriction and depth checks for it ease off.</div>
     <div class="chips" style="margin-top:8px">${Object.keys(LIMITS).map(l=>`<button class="chip" data-lim="${l}" aria-pressed="${limits.has(l)}">${l}</button>`).join('')}</div>`;
-  $('tips').innerHTML=`<b>Camera set-up</b><ul><li>${esc(PAT[pat].tip)}</li><li>Do one easy warm-up rep first so the AI can find you</li>${pat!=='lunge'?`<li>${ALT_TIP}</li>`:''}</ul>`;
+  const F=FILM[pat];if(!['side','front','any'].includes(setView)||(F.view!=='both'&&F.view!=='any'&&setView!==F.view))setView=firstView(pat);
+  const angle=setView==='any'?'from the side or front, wherever the moving joints are easiest to see':setView==='side'?'side-on, so the camera sees your profile':'front-on, facing the camera';
+  $('tips').innerHTML=`<b>How to film</b>${filmPic(setView,F.land)}
+    <ol class="filmsteps">
+      <li>Prop your phone ${F.land?'<b>landscape</b> (sideways)':'<b>portrait</b> (upright)'} at about <b>hip height</b>, on a bench, step or water bottle, or have a mate hold it still. Not on the floor.</li>
+      <li>Stand <b>2 to 3 metres away</b> so you're in frame <b>head to toe</b>${F.hands?', including your hands at the very top':''}.</li>
+      <li>Film <b>${angle}</b>. ${setView==='any'?'':WHY[setView]}</li>
+      <li>Light in front of you, not a bright window behind. Fitted or contrasting clothes make your joints easier to spot.</li>
+      <li>Tap start, then wait for the <b>green light</b>. I'll tell you if you need to move.</li>
+    </ol>${F.view==='both'?`<p class="small">For the full review, film <b>one set side-on and one front-on</b>. You'll get a reminder after this set.</p>`:''}${pat==='lunge'||/alternat|single/i.test(exName)?`<p class="small">${ALT_TIP}.</p>`:''}`;
+  $('viewPick').innerHTML=F.view==='both'?`<span class="small">This set</span><div class="chips" style="margin-top:6px">${['side','front'].map(v=>`<button class="chip" data-view="${v}" aria-pressed="${v===setView}">${v==='side'?'Side-on':'Front-on'}</button>`).join('')}</div>`:'';
+}
+// Top-down sketch: where the phone goes relative to the person
+function filmPic(view,land){
+  const side=view!=='front',ph=land?'<rect x="-22" y="-13" width="44" height="26" rx="5"/>':'<rect x="-13" y="-22" width="26" height="44" rx="5"/>';
+  return `<svg class="filmpic" viewBox="0 0 340 150" role="img" aria-label="Phone ${side?'side-on':'front-on'} about 2 to 3 metres away">
+    <g fill="none" stroke="rgba(255,255,255,.35)" stroke-width="2" stroke-dasharray="5 6"><path d="M90 75 H250"/></g>
+    <text x="170" y="64" fill="#fff" font-size="13" text-anchor="middle" font-family="Montserrat,sans-serif">2 to 3 metres</text>
+    <g transform="translate(270 75)" fill="#fcee51" stroke="#111" stroke-width="2">${ph}<circle r="4" fill="#111" stroke="none" cx="${land?-14:0}" cy="${land?0:-14}"/></g>
+    <text x="270" y="122" fill="#fcee51" font-size="12" text-anchor="middle" font-family="Montserrat,sans-serif">phone at hip height</text>
+    <g transform="translate(70 75) rotate(${side?90:0})"><ellipse rx="30" ry="15" fill="#e8075f"/><circle r="11" fill="#fff"/><path d="M0 -26 l7 10 h-14z" fill="#fff"/></g>
+    <text x="70" y="122" fill="#fff" font-size="12" text-anchor="middle" font-family="Montserrat,sans-serif">${side?'you, side-on':'you, facing the phone'}</text></svg>`;
 }
 function search(q){q=q.trim().toLowerCase();if(!q){$('exList').hidden=true;return}
   const words=q.split(/\s+/),hits=LIB.filter(e=>words.every(w=>e.n.toLowerCase().includes(w))).slice(0,8);
@@ -709,7 +782,8 @@ $('exSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefaul
 $('exList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.n)pick(b.dataset.n);else{const c=b.dataset.custom.replace(/\b\w/g,m=>m.toUpperCase());pick(c,classify(c))}});
 $('quick').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b)pick(b.dataset.q)});
-$('picked').addEventListener('change',e=>{if(e.target.id==='patSel'){pat=e.target.value;renderSetup()}});
+$('viewPick').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b){setView=b.dataset.view;renderSetup()}});
+$('picked').addEventListener('change',e=>{if(e.target.id==='patSel'){pat=e.target.value;setView=firstView(pat);renderSetup()}});
 $('picked').addEventListener('click',async e=>{
   const lb=e.target.closest('[data-lim]');if(lb){const l=lb.dataset.lim;limits.has(l)?limits.delete(l):limits.add(l);try{localStorage.setItem('mfc-limits',JSON.stringify([...limits]))}catch(_){}renderSetup();return}
   if(e.target.id!=='linkBtn')return;
@@ -735,10 +809,12 @@ function cue(t,good){const c=$('cue');c.textContent=t;c.classList.toggle('good',
 
 // ---------- Drawing ----------
 const snapCanvas=document.createElement('canvas'),sctx=snapCanvas.getContext('2d');let snapBest=null;
+const bcv=document.createElement('canvas');bcv.width=bcv.height=24;const bctx=bcv.getContext('2d',{willReadFrequently:true});let frameN=0;
 const cv=$('canvas'),ctx=cv.getContext('2d');
 function draw(res){
   const W=cv.width=res.image.width,H=cv.height=res.image.height;ctx.clearRect(0,0,W,H);
-  if(!res.poseLandmarks)return;
+  if(++frameN%15===0){bctx.drawImage(res.image,0,0,24,24);const d=bctx.getImageData(0,0,24,24).data;let s=0;for(let i=0;i<d.length;i+=4)s+=.3*d[i]+.59*d[i+1]+.11*d[i+2];bright=s/(d.length/4)}
+  if(!res.poseLandmarks){if(stage==='check'){$('light').className='light';$('light').textContent='Step into the frame'}return}
   const b=onFrame(res.poseLandmarks,W,H);if(!b||!b.P)return;const P=b.P;snapshot(res.image,W,H,b);
   ctx.lineWidth=Math.max(4,W/160);ctx.lineCap='round';ctx.strokeStyle='#fcee51';
   for(const [a,c] of [['sh','el'],['el','wr'],['sh','hip'],['hip','kn'],['kn','an']]){if(P[a].v<.5||P[c].v<.5)continue;ctx.beginPath();ctx.moveTo(P[a].x,P[a].y);ctx.lineTo(P[c].x,P[c].y);ctx.stroke()}
@@ -776,8 +852,8 @@ async function loop(){
 }
 $('startBtn').addEventListener('click',async()=>{
   try{localStorage.setItem('mfc-name',$('name').value.trim())}catch(_){}
-  pushRecent(exName);resetEngine();techFrames=[];snapBest=null;lastSpoken=null;cleanRun=0;$('repCount').textContent='0';
-  clipsOk=true;say([{chestm:'intro_chest',legpress:'intro_leg',vpull:'intro_lat'}[pat]&&/chest press|leg press|lat pulldown/i.test(exName)?{chestm:'intro_chest',legpress:'intro_leg',vpull:'intro_lat'}[pat]:'intro']);
+  pushRecent(exName);resetEngine();techFrames=[];snapBest=null;lastSpoken=null;cleanRun=0;stage='check';okSince=0;lastNag={k:null,t:0};$('gate').hidden=false;$('light').className='light';$('light').textContent='Getting your camera set up…';$('repCount').textContent='0';
+  clipsOk=true;say(['intro']);
   show('live');$('status').textContent='Warming up the AI coach…';
   try{
     if(!pose){pose=new Pose({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/${f}`});
@@ -794,6 +870,7 @@ $('flipBtn').addEventListener('click',async()=>{facing=facing==='user'?'environm
 $('muteBtn').addEventListener('click',()=>{voice=!voice;$('muteBtn').textContent=voice?'Voice on':'Voice off';if(!voice){queue=[];try{clip.pause();speechSynthesis.cancel()}catch(_){}}});
 $('endBtn').addEventListener('click',()=>{running=false;flushReps();if(reps.length)say(['set_done'],true);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;report()});
 $('againBtn').addEventListener('click',()=>show('setup'));
+$('nextViewBtn').addEventListener('click',()=>{setView='front';renderSetup();show('setup')});
 
 // ---------- Report ----------
 let reportText='',reportHead=[],saved=false,curScore=0;
@@ -803,7 +880,7 @@ function report(){
   const fixes=Object.entries(counts).sort((a,b)=>CAT_ORDER.indexOf(CAT(a[0]))-CAT_ORDER.indexOf(CAT(b[0]))||b[1]-a[1]);
   const date=new Date().toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'});
   $('rTitle').textContent=exName;
-  $('rMeta').textContent=`${name||'No name entered'} · ${date} · ${n} rep${n===1?'':'s'}`;
+  $('rMeta').textContent=`${name||'No name entered'} · ${date} · ${n} rep${n===1?'':'s'}${setView==='side'?' · side-on':setView==='front'?' · front-on':''}`;
   $('ring').textContent=n?avg+'%':'–';
   $('ring').style.background=`radial-gradient(closest-side,#111 76%,transparent 77% 100%),conic-gradient(var(--y) ${avg}%, #2a2a2a 0)`;$('ring').style.color='#fff';
   $('rHeadline').textContent=!n?'No full reps picked up':avg>=90?'Technique on point':avg>=70?'Solid, a couple of tweaks':'Good effort, let\'s tidy the technique';
@@ -819,10 +896,12 @@ function report(){
   $('rStrip').innerHTML=withImg.map(x=>`<div class="thumb"><img src="${x.r.img}" alt="Rep ${x.i+1}"><span class="${x.r.flags.length?'bad':'okb'}">${x.i+1}</span></div>`).join('');
   $('rRows').innerHTML=reps.map((r,i)=>`<tr><td class="n">${i+1}</td><td>${r.flags.length?r.flags.map(T).join('<br>'):'<span class="ok">Clean rep</span>'}</td><td class="s">${r.score}%</td></tr>`).join('');
   const last=lastSet(exName);$('kg').value=last?last.kg:'';$('repsIn').value=n;saved=false;$('saveBtn').textContent='Save set to my progress';
-  reportHead=[`Mojo Technique Review: ${exName}`,`${name||'Client'}, ${date}`,`${n} reps, technique score ${n?avg+'%':'n/a'}`,lim.length?`Range limits: ${lim.join(', ')}`:''];
+  reportHead=[`Mojo Technique Review: ${exName}${setView==='side'?' (side-on)':setView==='front'?' (front-on)':''}`,`${name||'Client'}, ${date}`,`${n} reps, technique score ${n?avg+'%':'n/a'}`,lim.length?`Range limits: ${lim.join(', ')}`:''];
   reportText=[fixes.length?'Fixes:\n'+fixes.map(([k,v])=>`- ${CAT(k)}: ${T(k).replace(/\.$/,'')} (${v} of ${n} reps)`).join('\n'):'No technique flags',
     ...reps.map((r,i)=>`Rep ${i+1}: ${r.flags.length?r.flags.map(f=>T(f).replace(/\.$/,'')).join('; '):'clean'}`)].join('\n');
-  curScore=avg;updateVol();show('report');
+  curScore=avg;updateVol();
+  const nb=$('nextViewBtn');nb.hidden=!(FILM[pat].view==='both'&&setView==='side'&&n>0);
+  show('report');
 }
 // One shareable picture of the review: score, best and needs-work frames, and the fixes
 async function reviewImage(){
@@ -850,7 +929,8 @@ async function reviewImage(){
 function fullReport(){const kg=+$('kg').value||0,rp=+$('repsIn').value||0;
   return [...reportHead,kg?`Weight ${kg} kg, volume ${fmt(kg*rp)} kg`:'',reportText].filter(Boolean).join('\n')}
 if(location.hash==='#selftest')window.__mfc={onFrame,classify,LIB,PAT,
-  set:(name,p,lim)=>{exName=name;pat=p||findLib(name)?.p||classify(name);limits=new Set(lim||[]);resetEngine();techFrames=[];snapBest=null},
+  set:(name,p,lim)=>{exName=name;pat=p||findLib(name)?.p||classify(name);limits=new Set(lim||[]);resetEngine();techFrames=[];snapBest=null;stage='review'},
+  gate:(view)=>{stage='check';okSince=0;setView=view||firstView(pat);return ()=>({stage,light:$('light').textContent})},
   report,inject:a=>{reps=a},
   end:t=>{if(activeSig){const evs=['L','R'].map(s=>({s,ev:counters[activeSig][s].flush(t)})).filter(x=>x.ev);
     if(evs.length===2&&Math.abs(evs[0].ev.t-evs[1].ev.t)<.9)evs.pop();for(const e of evs)finishRep(e.ev)}return {n:reps.length,sig:activeSig,flags:reps.map(r=>r.flags),tech:reps.map(r=>r.tech)}}};
