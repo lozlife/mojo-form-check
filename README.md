@@ -1,4 +1,4 @@
-# Mojo Form Check
+# Mojo Technique Review (Mojo Form Check)
 
 Live AI form coaching and rep counting for any exercise (machines, barbells, dumbbells, bands, bodyweight), spoken in Loz's ElevenLabs voice,
 plus volume tracking (weight x reps) over time with a progress chart, CSV download and a copy-to-MyPTHub summary.
@@ -40,3 +40,10 @@ If a clip is missing, the app falls back to the phone's built-in voice for that 
 - Auto detect watches hips, knees, elbows and hands and counts whichever is moving most.
 - Both sides of the body are tracked: arms or legs moving together count as one rep, alternating moves count each side (total reps, matching MyPTHub's convention).
 - Deep link: index.html?ex=Exercise%20Name opens with that exercise selected (the app's "Copy link" button makes these for MyPTHub exercise notes).
+
+## Technique Review (v6)
+- Checks four areas like a 1:1 technique review: joint stacking (wrists over elbows on presses, knees over toes, weight over midfoot), posture and control (torso angle, neck, hip sag, swinging), left vs right symmetry (lagging arm, hip shift, uneven shoulders) and range, depth and tempo.
+- Range limits (Knee, Hip, Ankle, Shoulder, Back) switch off the depth and end-range checks for that joint; full-range cues are judged against the client's own best rep.
+- Live cues in Loz's voice: the main fix after a rep, not repeated every rep; praise on clean reps now and then.
+- Report: freeze frame of each rep at the working end with body lines and a plumb line, best vs needs-work frames, fixes grouped by category, save as an image or copy as text for MyPTHub.
+- Joint angles (depth, lockout) are only judged side-on, except overhead pressing, pulldowns and raises; knee tracking, hip shift and arm symmetry need a front-on view.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Mojo Form Check</title>
+<title>Mojo Technique Review</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -76,12 +76,20 @@ input[type=number]{width:100%;font:inherit;font-size:20px;font-weight:700;paddin
 .del{border:0;background:transparent;color:var(--g);font:inherit;font-size:20px;cursor:pointer;min-width:44px;min-height:44px}
 td.r{text-align:right;white-space:nowrap}
 .empty{background:#1b1b1b;border-radius:14px;padding:18px;text-align:center;color:var(--g)}
+.fix b{display:block;margin-bottom:4px}.fix div{margin:2px 0}.fix.good{border-left-color:var(--y)}
+.snaps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.snap{margin:0;background:#1b1b1b;border-radius:14px;overflow:hidden}.snap img{display:block;width:100%;height:auto}
+.snap figcaption{padding:10px 12px;font-size:14px}
+.strip{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}.thumb{position:relative;flex:none;width:72px}
+.thumb img{width:72px;border-radius:8px;display:block}.thumb span{position:absolute;left:4px;top:4px;border-radius:6px;padding:0 6px;font-weight:900;font-size:13px}
+.thumb .bad{background:var(--p);color:#fff}.thumb .okb{background:var(--y);color:#111}
+details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <div class="wrap">
-<header><h1>Mojo <span>Form Check</span></h1><small>by The Mojo Mentor®</small></header>
+<header><h1>Mojo <span>Technique Review</span></h1><small>by The Mojo Mentor®</small></header>
 
 <section id="setup" class="view on">
   <label class="f" for="name">Your name</label>
@@ -94,16 +102,16 @@ td.r{text-align:right;white-space:nowrap}
   <div class="chips" id="quick" style="margin-top:10px"></div>
   <div class="picked" id="picked"></div>
   <div class="tips" id="tips"></div>
-  <button class="btn" id="startBtn">Start live form check</button>
+  <button class="btn" id="startBtn">Start technique review</button>
   <button class="btn ghost" id="progBtn">My progress</button>
-  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v5</span></p>
+  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v6</span></p>
 </section>
 
 <section id="live" class="view">
   <div class="stage" id="stage">
     <video id="video" playsinline muted></video>
     <canvas id="canvas"></canvas>
-    <div class="hud"><div class="reps">REPS<b id="repCount">0</b></div><div class="status" id="status">Warming up the AI coach…</div></div>
+    <div class="hud"><div class="reps">REP<b id="repCount">0</b></div><div class="status" id="status">Warming up the AI coach…</div></div>
     <div class="cue hide" id="cue"></div>
   </div>
   <div class="row">
@@ -118,7 +126,11 @@ td.r{text-align:right;white-space:nowrap}
   <p class="small" id="rMeta"></p>
   <div class="score"><div class="ring" id="ring">0%</div><div><h3 id="rHeadline"></h3><p class="small" id="rSub"></p></div></div>
   <div id="rFix"></div>
-  <table><thead><tr><th>Rep</th><th>Notes</th><th style="text-align:right">Form</th></tr></thead><tbody id="rRows"></tbody></table>
+  <p class="small" id="rLim"></p>
+  <div class="snaps" id="rSnaps"></div>
+  <div class="strip" id="rStrip"></div>
+  <details><summary class="small">Rep by rep notes</summary>
+  <table><thead><tr><th>Rep</th><th>Notes</th><th style="text-align:right">Form</th></tr></thead><tbody id="rRows"></tbody></table></details>
   <div class="logbox">
     <div class="two">
       <div><label class="f" for="kg">Weight (kg)</label>
@@ -129,7 +141,8 @@ td.r{text-align:right;white-space:nowrap}
     <div class="vol" id="volLine"></div>
     <button class="btn pink" id="saveBtn">Save set to my progress</button>
   </div>
-  <button class="btn" id="copyBtn">Copy report for MyPTHub</button>
+  <button class="btn pink" id="imgBtn">Save review as an image</button>
+  <button class="btn" id="copyBtn">Copy review text for MyPTHub</button>
   <p class="small">Paste it into your MyPTHub chat with Loz, or screenshot this screen and send it through.</p>
   <button class="btn ghost" id="againBtn">Do another set</button>
 </section>
@@ -186,6 +199,16 @@ const VOICE_LINES=/*VOICE_LINES*/{
  "lc_curl": "Curl your heels right in.",
  "slow_down": "Control the way down, two to three seconds.",
  "gen_partial": "Use your full range on every rep.",
+ "st_wrist_elbow": "Stack your wrists right over your elbows.",
+ "st_knees_in": "Push your knees out so they track over your toes.",
+ "st_bar_midfoot": "Keep the weight close, right over your midfoot.",
+ "po_chest_up": "Chest proud, keep your torso a bit more upright.",
+ "po_tall": "Stay tall through your torso.",
+ "po_neck": "Keep your neck long, eyes a couple of metres ahead.",
+ "po_hips_sag": "Squeeze your glutes and brace, one straight line from head to heels.",
+ "sy_hip_shift": "Sit back evenly, you're shifting to one side.",
+ "sy_even_arms": "Keep both arms working together, one side's lagging.",
+ "sy_level": "Keep your shoulders level.",
  "praise1": "Beautiful rep.",
  "praise2": "That's the one.",
  "praise3": "Clean as a whistle.",
@@ -209,35 +232,35 @@ const FRONT_TIP='Film from the front or side, 2 to 3 metres away, with your hand
 const ALT_TIP='Alternating or single-arm or single-leg? Film from the front so both sides can be seen';
 const PAT={
  squat:{label:'Squat',sig:'hipH',ang:'knee',ecc:'toLo',tip:SIDE_TIP,
-   checks:r=>[r.minA>110&&'sq_depth',r.eccT<.8&&'slow_down']},
+   checks:r=>[r.minA>110&&'sq_depth',r.eccT<.6&&'slow_down']},
  lunge:{label:'Lunge or split squat',sig:'hipH',ang:'knee',ecc:'toLo',tip:ALT_TIP,
-   checks:r=>[r.minA>115&&'lu_depth',r.eccT<.8&&'slow_down']},
+   checks:r=>[r.minA>115&&'lu_depth',r.eccT<.6&&'slow_down']},
  legpress:{label:'Leg press',sig:'knee',ang:'knee',ecc:'toLo',tip:'Prop your phone side-on, level with the seat. Landscape keeps hips, knees and ankles in frame',
-   checks:r=>[r.maxA>172&&'leg_lock',r.minA>105&&'leg_depth',r.hipMin<45&&'leg_deep',r.eccT<.8&&'leg_slow']},
+   checks:r=>[r.maxA>172&&'leg_lock',r.minA>105&&'leg_depth',r.hipMin<45&&'leg_deep',r.eccT<.6&&'leg_slow']},
  hinge:{label:'Hinge (deadlift, RDL, swing)',sig:'hip',ang:'hip',ecc:'toLo',tip:SIDE_TIP,
-   checks:r=>[r.maxA<160&&'hi_lock',r.eccT<.8&&'slow_down']},
+   checks:r=>[r.maxA<160&&'hi_lock',r.eccT<.6&&'slow_down']},
  bridge:{label:'Bridge or hip thrust',sig:'hip',ang:'hip',ecc:'toLo',tip:SIDE_TIP,
-   checks:r=>[r.maxA<160&&'br_top',r.eccT<.8&&'slow_down']},
+   checks:r=>[r.maxA<160&&'br_top',r.eccT<.6&&'slow_down']},
  hpush:{label:'Push (bench, push up, dip)',sig:'elbow',ang:'elbow',ecc:'toLo',tip:SIDE_TIP,
-   checks:r=>[r.maxA<150&&'chest_out',r.minA>100&&'hp_depth',r.eccT<.8&&'chest_slow']},
+   checks:r=>[r.maxA<150&&'chest_out',r.minA>100&&'hp_depth',r.eccT<.6&&'chest_slow']},
  chestm:{label:'Chest press machine',sig:'elbow',ang:'elbow',ecc:'toLo',tip:'Prop your phone side-on to the machine, with your whole upper body and arms in frame',
-   checks:r=>[r.maxA<155&&'chest_out',r.minA>95&&'chest_depth',r.leanRange>12&&'chest_pad',r.eccT<.8&&'chest_slow']},
+   checks:r=>[r.maxA<155&&'chest_out',r.minA>95&&'chest_depth',r.leanRange>12&&'chest_pad',r.eccT<.6&&'chest_slow']},
  vpush:{label:'Overhead press',sig:'wristH',ang:'elbow',ecc:'toLo',tip:FRONT_TIP,
-   checks:r=>[r.maxA<155&&'vp_lock',r.leanMax>20&&'vp_lean',r.eccT<.8&&'slow_down']},
+   checks:r=>[r.maxA<155&&'vp_lock',r.leanMax>20&&'vp_lean',r.eccT<.6&&'slow_down']},
  vpull:{label:'Pulldown or pull up',sig:'wristH',ang:'elbow',ecc:'toHi',tip:FRONT_TIP,
-   checks:r=>[r.minA>90&&'lat_chest',r.maxA<150&&'lat_stretch',r.leanMax>30?'lat_lean':r.leanRange>15&&'lat_swing',r.eccT<.8&&'lat_slow']},
+   checks:r=>[r.minA>90&&'lat_chest',r.maxA<150&&'lat_stretch',r.leanMax>30?'lat_lean':r.leanRange>15&&'lat_swing',r.eccT<.6&&'lat_slow']},
  hpull:{label:'Row',sig:'elbow',ang:'elbow',ecc:'toHi',tip:SIDE_TIP,
-   checks:r=>[r.minA>100&&'hpl_back',r.maxA<150&&'hpl_reach',r.leanRange>15&&'gen_swing',r.eccT<.8&&'chest_slow']},
+   checks:r=>[r.minA>100&&'hpl_back',r.maxA<150&&'hpl_reach',r.leanRange>15&&'gen_swing',r.eccT<.6&&'chest_slow']},
  curl:{label:'Bicep curl',sig:'elbow',ang:'elbow',ecc:'toHi',tip:SIDE_TIP,
-   checks:r=>[r.minA>70&&'cu_top',r.maxA<150&&'cu_bottom',r.leanRange>12&&'gen_swing',r.eccT<.8&&'slow_down']},
+   checks:r=>[r.minA>70&&'cu_top',r.maxA<150&&'cu_bottom',r.leanRange>12&&'gen_swing',r.eccT<.6&&'slow_down']},
  triext:{label:'Tricep extension',sig:'elbow',ang:'elbow',ecc:'toLo',tip:SIDE_TIP,
-   checks:r=>[r.maxA<150&&'tr_lock',r.leanRange>12&&'gen_swing',r.eccT<.8&&'chest_slow']},
+   checks:r=>[r.maxA<150&&'tr_lock',r.leanRange>12&&'gen_swing',r.eccT<.6&&'chest_slow']},
  raise:{label:'Raise (lateral, front, upright row)',sig:'wristH',ang:'shoulder',ecc:'toLo',tip:FRONT_TIP,
-   checks:r=>[r.maxA>115&&'ra_high',r.leanRange>12&&'gen_swing',r.eccT<.8&&'slow_down']},
+   checks:r=>[r.maxA>115&&'ra_high',r.leanRange>12&&'gen_swing',r.eccT<.6&&'slow_down']},
  legext:{label:'Leg extension',sig:'knee',ang:'knee',ecc:'toLo',tip:SIDE_TIP,
-   checks:r=>[r.maxA<160&&'le_lock',r.eccT<.8&&'slow_down']},
+   checks:r=>[r.maxA<160&&'le_lock',r.eccT<.6&&'slow_down']},
  legcurl:{label:'Leg curl',sig:'knee',ang:'knee',ecc:'toHi',tip:SIDE_TIP,
-   checks:r=>[r.minA>80&&'lc_curl',r.eccT<.8&&'chest_slow']},
+   checks:r=>[r.minA>80&&'lc_curl',r.eccT<.6&&'chest_slow']},
  calf:{label:'Calf raise',sig:'calf',ang:null,ecc:null,tip:SIDE_TIP,checks:r=>[]},
  core:{label:'Core (crunch, sit up, leg raise)',sig:'hip',ang:'hip',ecc:null,tip:SIDE_TIP,checks:r=>[]},
  auto:{label:'Auto detect (anything else)',sig:'auto',ang:null,ecc:null,tip:'Film from wherever the moving joints are easiest to see, 2 to 3 metres away, whole body in frame',checks:r=>[]}
@@ -259,7 +282,7 @@ const ANG={knee:{need:['hip','kn','an'],f:P=>ang(P.hip,P.kn,P.an)},elbow:{need:[
   hip:{need:['sh','hip','kn'],f:P=>ang(P.sh,P.hip,P.kn)},shoulder:{need:['hip','sh','wr'],f:P=>ang(P.hip,P.sh,P.wr)}};
 const AUTO_SIGS=['hipH','knee','hip','elbow','wristH'];
 function leanOf(P){return Math.atan2(Math.abs(P.sh.x-P.hip.x),Math.abs(P.hip.y-P.sh.y))*180/Math.PI}
-const IDX={L:{sh:11,el:13,wr:15,hip:23,kn:25,an:27,ft:31},R:{sh:12,el:14,wr:16,hip:24,kn:26,an:28,ft:32}};
+const IDX={L:{ear:7,sh:11,el:13,wr:15,hip:23,kn:25,an:27,ft:31},R:{ear:8,sh:12,el:14,wr:16,hip:24,kn:26,an:28,ft:32}};
 
 // ---------- Exercise library ----------
 // Names follow the Loz Life app library. A pattern after | forces how it's counted; otherwise the name decides.
@@ -506,7 +529,7 @@ let reps=[],lostSince=0,lastLostSay=0,counters={},activeSig=null,locked=false,la
 function Counter(sigKey,shared){
   const S=SIG[sigKey];let nF=0,init=[],buf=[],hist=[],ema=null,cand=null,candSince=0,last=null,glitch=0,phase=null,cur=null;
   const sh=shared||{start:null};   // both sides share one starting position
-  const api={rng:0,push,flush};
+  const api={rng:0,sv:0,p10:0,push,flush,start:()=>sh.start};
   function newRep(t,sv){return {t0:t,svMin:sv,svMax:sv,as:[],ls:[],hs:[],tr:[[t,sv]],visited:false,pend:0,pe:sv}}
   function finish(t,force){
     if(!cur)return null;const c=cur;
@@ -524,7 +547,7 @@ function Counter(sigKey,shared){
     if(++nF>6&&init.length<12)init.push(sv);                   // how you're standing before you start (after the first frames settle)
     hist.push([t,sv]);while(hist.length&&t-hist[0][0]>8)hist.shift();
     const vals=hist.map(h=>h[1]).sort((x,y)=>x-y),p10=vals[Math.floor(vals.length*.1)],p90=vals[Math.floor(vals.length*.9)],rng=p90-p10;
-    api.rng=rng;
+    api.rng=rng;api.sv=sv;api.p10=p10;
     if(cur){cur.svMin=Math.min(cur.svMin,sv);cur.svMax=Math.max(cur.svMax,sv);cur.tr.push([t,sv]);
       if(a!=null)cur.as.push(a);if(lean!=null)cur.ls.push(lean);if(hipA!=null)cur.hs.push(hipA)}
     if(rng<S.minR)return null;                                // not enough movement yet to judge
@@ -557,13 +580,64 @@ function eccTime(tr,dir,minR){
   return 9;
 }
 
+// ---------- Technique: stacking, posture and symmetry ----------
+// Each frame records measurements; each rep reads the typical value at the bottom (or working end) of the movement.
+const TECH={
+ squat:a=>[a.valgus>.12&&'st_knees_in',a.hipShift>.1&&'sy_hip_shift',a.lean>55&&'po_chest_up',a.barOffset>.3&&'st_bar_midfoot',a.neck>45&&'po_neck'],
+ lunge:a=>[a.valgus>.12&&'st_knees_in',a.lean>35&&'po_tall'],
+ legpress:a=>[a.valgus>.12&&'st_knees_in'],
+ hinge:a=>[a.barOffset>.25&&'st_bar_midfoot',a.neck>45&&'po_neck'],
+ bridge:a=>[a.valgus>.12&&'st_knees_in'],
+ hpush:a=>[a.forearm>25&&'st_wrist_elbow',a.bodyLine>20&&'po_hips_sag',a.arms>.2&&a.arms<.6&&'sy_even_arms'],
+ chestm:a=>[a.arms>.2&&a.arms<.6&&'sy_even_arms'],
+ vpush:a=>[a.forearm>20&&'st_wrist_elbow',a.arms>.2&&a.arms<.6&&'sy_even_arms',a.tilt>.15&&'sy_level'],
+ vpull:a=>[a.arms>.2&&a.arms<.6&&'sy_even_arms',a.tilt>.15&&'sy_level'],
+ hpull:a=>[a.neck>45&&'po_neck',a.arms>.2&&a.arms<.6&&'sy_even_arms'],
+ curl:a=>[a.arms>.2&&a.arms<.6&&'sy_even_arms'],
+ triext:a=>[a.arms>.2&&a.arms<.6&&'sy_even_arms'],
+ raise:a=>[a.arms>.2&&a.arms<.6&&'sy_even_arms',a.tilt>.15&&'sy_level']
+};
+const CAT=k=>k.startsWith('st_')?'Joint stacking':k.startsWith('sy_')?'Symmetry':(k.startsWith('po_')||['vp_lean','lat_lean','lat_swing','chest_pad','gen_swing'].includes(k))?'Posture and control':'Range, depth and tempo';
+const CAT_ORDER=['Joint stacking','Posture and control','Symmetry','Range, depth and tempo'];
+// Range limits: depth and end-range checks a client with a restriction shouldn't be chased on
+const LIMITS={Knee:['sq_depth','lu_depth','leg_depth','le_lock','lc_curl'],Hip:['sq_depth','leg_depth','leg_deep','hi_lock','br_top'],
+  Ankle:['sq_depth','lu_depth','leg_depth'],Shoulder:['vp_lock','lat_stretch','lat_chest','hp_depth','chest_depth','chest_out','cu_bottom','tr_lock'],Back:['po_chest_up','po_tall','hi_lock']};
+let limits=new Set();try{limits=new Set(JSON.parse(localStorage.getItem('mfc-limits')||'[]'))}catch(_){}
+let techFrames=[];
+function techFrame(Ps,bestSide){
+  if(!activeSig||!bestSide)return;
+  const C=counters[activeSig],start=C.L.start()||C.R.start(),pos=s=>C[s].rng>0?(C[s].sv-C[s].p10)/C[s].rng:null;
+  const ps=pos(bestSide);if(!start||ps==null)return;
+  const away=start==='hi'?ps<.3:ps>.7,P=Ps[bestSide],L=Ps.L,Rr=Ps.R,v=(Q,ks)=>ks.every(k=>Q[k].v>=.5),m={};
+  const torso=v(P,['sh','hip'])?D(P.sh,P.hip):null;
+  const front=torso&&v(L,['sh'])&&v(Rr,['sh'])&&Math.abs(L.sh.x-Rr.sh.x)/torso>.45;
+  if(v(P,['el','wr'])&&P.wr.y<P.el.y)m.forearm=Math.atan2(Math.abs(P.wr.x-P.el.x),Math.abs(P.el.y-P.wr.y))*180/Math.PI;
+  if(front&&v(L,['hip','kn','an'])&&v(Rr,['hip','kn','an'])){const mid=(L.hip.x+Rr.hip.x)/2;
+    m.valgus=Math.max(...[L,Rr].map(Q=>{const lx=Q.hip.x+(Q.an.x-Q.hip.x)*((Q.kn.y-Q.hip.y)/((Q.an.y-Q.hip.y)||1));return (Math.abs(lx-mid)-Math.abs(Q.kn.x-mid))/D(Q.hip,Q.kn)}));
+    m.hipShift=Math.abs(mid-(L.an.x+Rr.an.x)/2)/torso}
+  if(!front&&v(P,['wr','hip','kn','an','ft'])&&P.wr.y>P.hip.y)m.barOffset=Math.abs(P.wr.x-(P.an.x+P.ft.x)/2)/(D(P.hip,P.kn)+D(P.kn,P.an));
+  if(torso)m.lean=leanOf(P);m.front=front?1:0;
+  if(!front&&v(P,['ear','sh','hip']))m.neck=180-ang(P.hip,P.sh,P.ear);
+  if(!front&&v(P,['sh','hip','an'])&&m.lean>60)m.bodyLine=180-ang(P.sh,P.hip,P.an);
+  if((activeSig==='elbow'||activeSig==='wristH')&&C.L.rng>=SIG[activeSig].minR&&C.R.rng>=SIG[activeSig].minR)m.arms=Math.abs(pos('L')-pos('R'));
+  if(front&&v(L,['sh'])&&v(Rr,['sh']))m.tilt=Math.abs(L.sh.y-Rr.sh.y)/(Math.abs(L.sh.x-Rr.sh.x)||1);
+  techFrames.push({away,m});
+}
+function techAgg(){const vals={},all={};
+  const ANY=['bodyLine','forearm','front'];   // read across the whole rep; the rest at the working end
+  for(const f of techFrames)for(const k in f.m){const a=ANY.includes(k)?all:vals;if(ANY.includes(k)||f.away)(a[k]=a[k]||[]).push(f.m[k])}
+  const out={},p=(a)=>{const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length*.8)]};
+  for(const src of [vals,all])for(const k in src)if(src[k].length>=3)out[k]=p(src[k]);
+  if(all.front)out.front=all.front.reduce((x,y)=>x+y,0)/all.front.length>.5;
+  techFrames=[];return out}
+
 // ---------- Per frame ----------
 function onFrame(lm,W,H){
   const t=arguments[3]??performance.now()/1000,P0=PAT[pat];
   const sigs=P0.sig==='auto'?AUTO_SIGS:[P0.sig];
-  let seen=false,events=[],best={side:null,score:-1,P:null};
+  let seen=false,events=[],best={side:null,score:-1,P:null};const Ps={};
   for(const side of ['L','R']){
-    const I=IDX[side],P={};for(const k in I){const p=lm[I[k]];P[k]={x:p.x*W,y:p.y*H,v:p.visibility||0}}
+    const I=IDX[side],P={};for(const k in I){const p=lm[I[k]];P[k]={x:p.x*W,y:p.y*H,v:p.visibility||0}}Ps[side]=P;
     const ok=need=>need.every(k=>P[k].v>=.5);
     const lean=ok(['sh','hip'])?leanOf(P):null,hipA=ok(['sh','hip','kn'])?ang(P.sh,P.hip,P.kn):null;
     for(const s of sigs){if(!ok(SIG[s].need))continue;
@@ -575,6 +649,7 @@ function onFrame(lm,W,H){
   }
   // Auto detect: follow whichever measure is moving most, until the first rep locks it in
   if(!locked){let top=null,ts=0;for(const s of AUTO_SIGS){const r=Math.max(counters[s].L.rng,counters[s].R.rng);if(r>=SIG[s].minR&&r/SIG[s].exp>ts){ts=r/SIG[s].exp;top=s}}if(top)activeSig=top}
+  techFrame(Ps,best.side);
   for(const e of events){if(e.s!==activeSig)continue;
     // both sides finishing together is one rep (two arms or legs moving as a pair); apart is alternating, so each counts
     if(lastEvt&&lastEvt.side!==e.side&&e.ev.t-lastEvt.t<.9){lastEvt=null;continue}
@@ -586,16 +661,26 @@ function onFrame(lm,W,H){
   lostSince=0;$('status').textContent=`${exName} · ${activeSig?'tracking':'watching your first rep'}`;
   return best;
 }
+let lastSpoken=null,cleanRun=0;
 function finishRep(ev){
   const P0=PAT[pat],r={...ev};r.eccT=P0.ecc?eccTime(ev.tr,P0.ecc,ev.minR):9;delete r.tr;
-  const f=P0.ang||P0.sig==='calf'||P0.sig==='hip'?P0.checks(r).filter(Boolean):[];
-  if(reps.length>=2&&r.range<.7*bestRange)f.unshift('gen_partial');
+  r.tech=techAgg();
+  // joint angles are only trustworthy side-on, except for overhead work which is designed to be filmed front-on
+  const angleOk=!r.tech.front||['vpush','vpull','raise'].includes(pat);
+  let f=[...(TECH[pat]?TECH[pat](r.tech):[]),...P0.checks(r).filter(k=>angleOk||/slow/.test(k))].filter(Boolean);
+  if(r.minA==null)f=f.filter(k=>k.startsWith('st_')||k.startsWith('po_')||k.startsWith('sy_')||/slow/.test(k));
+  if(reps.length>=2&&r.range<(limits.size?.6:.7)*bestRange)f.push('gen_partial');   // judged against their own best range
   bestRange=Math.max(bestRange,r.range);
-  r.flags=[...new Set(f)].filter(k=>!(r.minA==null&&k!=='gen_partial'&&k!=='slow_down'&&k!=='chest_slow'&&k!=='leg_slow'&&k!=='lat_slow'));
-  r.score=Math.max(25,100-25*r.flags.length);reps.push(r);$('repCount').textContent=reps.length;
-  const n=reps.length,rk=n<=25?`rep${n}`:null;
-  if(r.flags.length){cue(T(r.flags[0]));say([rk,r.flags[0]])}
-  else{const p=PRAISE[n%PRAISE.length];cue(T(p),true);say([rk,p])}
+  const off=new Set([...limits].flatMap(l=>LIMITS[l]||[]));
+  r.flags=[...new Set(f)].filter(k=>!off.has(k)).sort((a,b)=>CAT_ORDER.indexOf(CAT(a))-CAT_ORDER.indexOf(CAT(b)));
+  r.score=Math.max(25,100-20*r.flags.length);
+  r.img=snapBest!=null?snapCanvas.toDataURL('image/jpeg',.7):null;snapBest=null;
+  reps.push(r);$('repCount').textContent=reps.length;
+  // coach like a 1:1: correct what matters, don't repeat the same cue every rep, praise good reps now and then
+  if(r.flags.length){cleanRun=0;const k=r.flags[0];cue(T(k));
+    if(k!==lastSpoken||reps.length%2===0){say([k]);lastSpoken=k}}
+  else{cleanRun++;const p=PRAISE[reps.length%PRAISE.length];cue(T(p),true);
+    if(cleanRun===1||cleanRun%3===0){say([p]);lastSpoken=null}}
 }
 
 // ---------- Setup screen: search the library or type anything ----------
@@ -609,7 +694,9 @@ function renderSetup(){
   $('picked').innerHTML=`<span class="small">Selected</span><h3>${esc(exName)}</h3>
     <label class="small" for="patSel">Counts as</label>
     <select id="patSel">${Object.entries(PAT).map(([k,v])=>`<option value="${k}"${k===pat?' selected':''}>${v.label}</option>`).join('')}</select>
-    <button class="linkbtn" id="linkBtn">Copy link to this exercise for MyPTHub</button>`;
+    <button class="linkbtn" id="linkBtn">Copy link to this exercise for MyPTHub</button>
+    <div class="small" style="margin-top:6px">Range limits (optional). Tap any joint with a restriction and depth checks for it ease off.</div>
+    <div class="chips" style="margin-top:8px">${Object.keys(LIMITS).map(l=>`<button class="chip" data-lim="${l}" aria-pressed="${limits.has(l)}">${l}</button>`).join('')}</div>`;
   $('tips').innerHTML=`<b>Camera set-up</b><ul><li>${esc(PAT[pat].tip)}</li><li>Do one easy warm-up rep first so the AI can find you</li>${pat!=='lunge'?`<li>${ALT_TIP}</li>`:''}</ul>`;
 }
 function search(q){q=q.trim().toLowerCase();if(!q){$('exList').hidden=true;return}
@@ -623,7 +710,9 @@ $('exList').addEventListener('click',e=>{const b=e.target.closest('button');if(!
   if(b.dataset.n)pick(b.dataset.n);else{const c=b.dataset.custom.replace(/\b\w/g,m=>m.toUpperCase());pick(c,classify(c))}});
 $('quick').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b)pick(b.dataset.q)});
 $('picked').addEventListener('change',e=>{if(e.target.id==='patSel'){pat=e.target.value;renderSetup()}});
-$('picked').addEventListener('click',async e=>{if(e.target.id!=='linkBtn')return;
+$('picked').addEventListener('click',async e=>{
+  const lb=e.target.closest('[data-lim]');if(lb){const l=lb.dataset.lim;limits.has(l)?limits.delete(l):limits.add(l);try{localStorage.setItem('mfc-limits',JSON.stringify([...limits]))}catch(_){}renderSetup();return}
+  if(e.target.id!=='linkBtn')return;
   const url=`${location.origin}${location.pathname}?ex=${encodeURIComponent(exName)}${findLib(exName)&&findLib(exName).p===pat?'':'&as='+pat}`;
   try{await navigator.clipboard.writeText(url);e.target.textContent='Link copied! Paste it in the exercise notes'}catch(_){e.target.textContent=url}});
 try{$('name').value=localStorage.getItem('mfc-name')||''}catch(_){}
@@ -645,11 +734,12 @@ let cueTimer=0;
 function cue(t,good){const c=$('cue');c.textContent=t;c.classList.toggle('good',!!good);c.classList.remove('hide');clearTimeout(cueTimer);cueTimer=setTimeout(()=>c.classList.add('hide'),3500)}
 
 // ---------- Drawing ----------
+const snapCanvas=document.createElement('canvas'),sctx=snapCanvas.getContext('2d');let snapBest=null;
 const cv=$('canvas'),ctx=cv.getContext('2d');
 function draw(res){
   const W=cv.width=res.image.width,H=cv.height=res.image.height;ctx.clearRect(0,0,W,H);
   if(!res.poseLandmarks)return;
-  const b=onFrame(res.poseLandmarks,W,H);if(!b||!b.P)return;const P=b.P;
+  const b=onFrame(res.poseLandmarks,W,H);if(!b||!b.P)return;const P=b.P;snapshot(res.image,W,H,b);
   ctx.lineWidth=Math.max(4,W/160);ctx.lineCap='round';ctx.strokeStyle='#fcee51';
   for(const [a,c] of [['sh','el'],['el','wr'],['sh','hip'],['hip','kn'],['kn','an']]){if(P[a].v<.5||P[c].v<.5)continue;ctx.beginPath();ctx.moveTo(P[a].x,P[a].y);ctx.lineTo(P[c].x,P[c].y);ctx.stroke()}
   ctx.fillStyle='#e8075f';for(const k in P){if(P[k].v<.5)continue;ctx.beginPath();ctx.arc(P[k].x,P[k].y,ctx.lineWidth*1.4,0,7);ctx.fill()}
@@ -658,6 +748,19 @@ function draw(res){
   ctx.save();if(mir){ctx.translate(W,0);ctx.scale(-1,1)}const tx=mir?W-j.x:j.x;
   ctx.font=`900 ${fs}px Montserrat,sans-serif`;ctx.fillStyle='#fff';ctx.strokeStyle='#111';ctx.lineWidth=fs/6;
   const txt=Math.round(ANG[an].f(P))+'°';ctx.strokeText(txt,tx+fs*.6,j.y);ctx.fillText(txt,tx+fs*.6,j.y);ctx.restore();
+}
+
+// Freeze-frame of each rep at its working end, with the body lines and a plumb line drawn on
+function snapshot(img,W,H,b){
+  if(!activeSig)return;const C=counters[activeSig][b.side],st=counters[activeSig].L.start()||counters[activeSig].R.start();
+  if(!st||!C.rng)return;const pos=(C.sv-C.p10)/C.rng,away=st==='hi'?pos<.3:pos>.7;if(!away)return;
+  const score=st==='hi'?-pos:pos;if(snapBest!=null&&score<=snapBest)return;snapBest=score;
+  const w=360,h=Math.round(360*H/W),k=w/W,P=b.P;snapCanvas.width=w;snapCanvas.height=h;sctx.drawImage(img,0,0,w,h);
+  const X=q=>q.x*k,Y=q=>q.y*k;sctx.lineWidth=3;sctx.lineCap='round';sctx.strokeStyle='#fcee51';
+  for(const [a,c] of [['ear','sh'],['sh','el'],['el','wr'],['sh','hip'],['hip','kn'],['kn','an'],['an','ft']]){if(P[a].v<.5||P[c].v<.5)continue;sctx.beginPath();sctx.moveTo(X(P[a]),Y(P[a]));sctx.lineTo(X(P[c]),Y(P[c]));sctx.stroke()}
+  const plumb=['squat','hinge','lunge'].includes(pat)&&P.an.v>=.5&&P.ft.v>=.5?(P.an.x+P.ft.x)/2:['hpush','vpush'].includes(pat)&&P.el.v>=.5?P.el.x:null;
+  if(plumb!=null){sctx.setLineDash([6,6]);sctx.strokeStyle='#e8075f';sctx.beginPath();sctx.moveTo(plumb*k,0);sctx.lineTo(plumb*k,h);sctx.stroke();sctx.setLineDash([])}
+  sctx.fillStyle='#e8075f';for(const q in P){if(P[q].v<.5)continue;sctx.beginPath();sctx.arc(X(P[q]),Y(P[q]),4,0,7);sctx.fill()}
 }
 
 // ---------- Camera + model ----------
@@ -673,7 +776,7 @@ async function loop(){
 }
 $('startBtn').addEventListener('click',async()=>{
   try{localStorage.setItem('mfc-name',$('name').value.trim())}catch(_){}
-  pushRecent(exName);resetEngine();$('repCount').textContent='0';
+  pushRecent(exName);resetEngine();techFrames=[];snapBest=null;lastSpoken=null;cleanRun=0;$('repCount').textContent='0';
   clipsOk=true;say([{chestm:'intro_chest',legpress:'intro_leg',vpull:'intro_lat'}[pat]&&/chest press|leg press|lat pulldown/i.test(exName)?{chestm:'intro_chest',legpress:'intro_leg',vpull:'intro_lat'}[pat]:'intro']);
   show('live');$('status').textContent='Warming up the AI coach…';
   try{
@@ -696,31 +799,64 @@ $('againBtn').addEventListener('click',()=>show('setup'));
 let reportText='',reportHead=[],saved=false,curScore=0;
 function report(){
   const n=reps.length,avg=n?Math.round(reps.reduce((t,r)=>t+r.score,0)/n):0,name=$('name').value.trim();
-  const counts={};reps.forEach(r=>r.flags.forEach(f=>{f=T(f).replace(/\.$/,'');counts[f]=(counts[f]||0)+1}));
-  const top=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
+  const counts={};reps.forEach(r=>r.flags.forEach(f=>counts[f]=(counts[f]||0)+1));
+  const fixes=Object.entries(counts).sort((a,b)=>CAT_ORDER.indexOf(CAT(a[0]))-CAT_ORDER.indexOf(CAT(b[0]))||b[1]-a[1]);
   const date=new Date().toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'});
   $('rTitle').textContent=exName;
-  $('rMeta').textContent=`${name||'No name entered'} · ${date}`;
+  $('rMeta').textContent=`${name||'No name entered'} · ${date} · ${n} rep${n===1?'':'s'}`;
   $('ring').textContent=n?avg+'%':'–';
   $('ring').style.background=`radial-gradient(closest-side,#111 76%,transparent 77% 100%),conic-gradient(var(--y) ${avg}%, #2a2a2a 0)`;$('ring').style.color='#fff';
-  $('rHeadline').textContent=!n?'No full reps picked up':avg>=90?'Absolute weapon':avg>=70?'Solid set, a couple of tweaks':'Good effort, form needs some love';
-  $('rSub').textContent=n?`${n} reps · ${n-reps.filter(r=>r.flags.length).length} clean`:'Check the camera set-up tips and try again';
-  $('rFix').innerHTML=top.length?`<div class="fix"><b>Main fix:</b> ${esc(top[0][0])} (${top[0][1]} of ${n} reps)</div>`:'';
+  $('rHeadline').textContent=!n?'No full reps picked up':avg>=90?'Technique on point':avg>=70?'Solid, a couple of tweaks':'Good effort, let\'s tidy the technique';
+  $('rSub').textContent=n?`Technique score · ${n-reps.filter(r=>r.flags.length).length} of ${n} reps clean`:'Check the camera set-up tips and try again';
+  // fixes grouped the way a 1:1 technique review would talk them through
+  $('rFix').innerHTML=fixes.length?CAT_ORDER.filter(c=>fixes.some(([k])=>CAT(k)===c)).map(c=>`<div class="fix"><b>${c}</b>${fixes.filter(([k])=>CAT(k)===c).map(([k,v])=>`<div>${esc(T(k))} <span class="small">(${v} of ${n} reps)</span></div>`).join('')}</div>`).join(''):(n?'<div class="fix good"><b>Nothing to fix</b><div>Every rep looked solid. Keep it up.</div></div>':'');
+  const lim=[...limits];$('rLim').textContent=lim.length?`Range limits set for ${lim.join(', ').toLowerCase()}, so depth checks for ${lim.length>1?'those joints':'that joint'} were eased off.`:'';
+  // best and needs-work freeze frames
+  const withImg=reps.map((r,i)=>({r,i})).filter(x=>x.r.img);
+  const bestR=withImg.slice().sort((a,b)=>b.r.score-a.r.score||a.i-b.i)[0],worstR=withImg.slice().sort((a,b)=>a.r.score-b.r.score||a.i-b.i)[0];
+  const card=(x,label)=>x?`<figure class="snap"><img src="${x.r.img}" alt="Rep ${x.i+1} freeze frame"><figcaption><b>${label}: rep ${x.i+1}</b><br>${x.r.flags.length?x.r.flags.map(k=>esc(T(k))).join('<br>'):'Clean rep'}</figcaption></figure>`:'';
+  $('rSnaps').innerHTML=withImg.length?(worstR&&bestR&&worstR.i!==bestR.i&&worstR.r.flags.length?card(bestR,'Your best')+card(worstR,'Needs work'):card(bestR,'Your best')):'';
+  $('rStrip').innerHTML=withImg.map(x=>`<div class="thumb"><img src="${x.r.img}" alt="Rep ${x.i+1}"><span class="${x.r.flags.length?'bad':'okb'}">${x.i+1}</span></div>`).join('');
   $('rRows').innerHTML=reps.map((r,i)=>`<tr><td class="n">${i+1}</td><td>${r.flags.length?r.flags.map(T).join('<br>'):'<span class="ok">Clean rep</span>'}</td><td class="s">${r.score}%</td></tr>`).join('');
   const last=lastSet(exName);$('kg').value=last?last.kg:'';$('repsIn').value=n;saved=false;$('saveBtn').textContent='Save set to my progress';
-  reportHead=[`Mojo Form Check: ${exName}`,`${name||'Client'}, ${date}`,`${n} reps, form score ${n?avg+'%':'n/a'}`];
-  reportText=[top.length?`Main fix: ${top[0][0]} (${top[0][1]} of ${n} reps)`:'No form flags',
+  reportHead=[`Mojo Technique Review: ${exName}`,`${name||'Client'}, ${date}`,`${n} reps, technique score ${n?avg+'%':'n/a'}`,lim.length?`Range limits: ${lim.join(', ')}`:''];
+  reportText=[fixes.length?'Fixes:\n'+fixes.map(([k,v])=>`- ${CAT(k)}: ${T(k).replace(/\.$/,'')} (${v} of ${n} reps)`).join('\n'):'No technique flags',
     ...reps.map((r,i)=>`Rep ${i+1}: ${r.flags.length?r.flags.map(f=>T(f).replace(/\.$/,'')).join('; '):'clean'}`)].join('\n');
   curScore=avg;updateVol();show('report');
+}
+// One shareable picture of the review: score, best and needs-work frames, and the fixes
+async function reviewImage(){
+  const c=document.createElement('canvas'),W=1080,x=c.getContext('2d'),imgs=[...$('rSnaps').querySelectorAll('img')];
+  const load=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
+  const pics=(await Promise.all(imgs.map(i=>load(i.src)))).filter(Boolean),caps=[...$('rSnaps').querySelectorAll('figcaption')].map(f=>f.innerText.split('\n'));
+  const fixes=[...$('rFix').querySelectorAll('.fix')].map(f=>[f.querySelector('b').innerText,...[...f.querySelectorAll('div')].map(d=>d.innerText)]);
+  const ph=pics.length?Math.round(500*(pics[0].height/pics[0].width)):0;
+  const wrap=(t,font,max)=>{x.font=font;const out=[];let line='';for(const w of t.split(' ')){const tr=line?line+' '+w:w;if(x.measureText(tr).width>max&&line){out.push(line);line=w}else line=tr}if(line)out.push(line);return out};
+  const F1='800 30px Montserrat,sans-serif',F2='500 24px Montserrat,sans-serif',F3='800 32px Montserrat,sans-serif',F4='500 28px Montserrat,sans-serif';
+  const capL=caps.map(cp=>cp.slice(1).flatMap(l=>wrap(l,F2,490)));
+  const fixL=fixes.map(f=>[f[0],f.slice(1).flatMap(l=>wrap(l,F4,1000))]);
+  const capH=pics.length?70+Math.max(0,...capL.map(l=>l.length))*32+30:0,fixH=fixL.reduce((t,f)=>t+44+f[1].length*40+10,0);
+  c.width=W;c.height=240+(pics.length?ph+capH:0)+fixH+90;x.fillStyle='#111';x.fillRect(0,0,W,c.height);
+  x.fillStyle='#fcee51';x.font='900 58px Montserrat,sans-serif';x.fillText('Mojo Technique Review',40,90);
+  x.fillStyle='#fff';x.font='700 40px Montserrat,sans-serif';x.fillText(exName,40,150);
+  x.font='500 30px Montserrat,sans-serif';x.fillStyle='rgba(255,255,255,.75)';x.fillText($('rMeta').textContent+' · '+$('ring').textContent+' technique',40,200);
+  let y=240;pics.forEach((p,i)=>{const px=40+i*520;x.drawImage(p,px,y,500,ph);x.fillStyle=i?'#e8075f':'#fcee51';x.font=F1;
+    x.fillText((caps[i]||[''])[0],px,y+ph+44);x.fillStyle='#fff';x.font=F2;(capL[i]||[]).forEach((l,j)=>x.fillText(l,px,y+ph+82+j*32))});
+  if(pics.length)y+=ph+capH;
+  for(const [h,ls] of fixL){x.fillStyle='#e8075f';x.font=F3;x.fillText(h,40,y);y+=44;x.fillStyle='#fff';x.font=F4;for(const l of ls){x.fillText(l,40,y);y+=40}y+=10}
+  x.fillStyle='rgba(255,255,255,.6)';x.font='500 24px Montserrat,sans-serif';x.fillText('by The Mojo Mentor®',40,c.height-36);
+  const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='mojo-technique-review.png';document.body.appendChild(a);a.click();a.remove();
 }
 function fullReport(){const kg=+$('kg').value||0,rp=+$('repsIn').value||0;
   return [...reportHead,kg?`Weight ${kg} kg, volume ${fmt(kg*rp)} kg`:'',reportText].filter(Boolean).join('\n')}
 if(location.hash==='#selftest')window.__mfc={onFrame,classify,LIB,PAT,
-  set:(name,p)=>{exName=name;pat=p||findLib(name)?.p||classify(name);resetEngine()},
+  set:(name,p,lim)=>{exName=name;pat=p||findLib(name)?.p||classify(name);limits=new Set(lim||[]);resetEngine();techFrames=[];snapBest=null},
+  report,inject:a=>{reps=a},
   end:t=>{if(activeSig){const evs=['L','R'].map(s=>({s,ev:counters[activeSig][s].flush(t)})).filter(x=>x.ev);
-    if(evs.length===2&&Math.abs(evs[0].ev.t-evs[1].ev.t)<.9)evs.pop();for(const e of evs)finishRep(e.ev)}return {n:reps.length,sig:activeSig,flags:reps.map(r=>r.flags)}}};
+    if(evs.length===2&&Math.abs(evs[0].ev.t-evs[1].ev.t)<.9)evs.pop();for(const e of evs)finishRep(e.ev)}return {n:reps.length,sig:activeSig,flags:reps.map(r=>r.flags),tech:reps.map(r=>r.tech)}}};
+$('imgBtn').addEventListener('click',()=>reviewImage());
 $('copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(fullReport());$('copyBtn').textContent='Copied! Paste it in MyPTHub'}catch(_){$('copyBtn').textContent='Copy blocked, screenshot instead'}
-  setTimeout(()=>$('copyBtn').textContent='Copy report for MyPTHub',2500)});
+  setTimeout(()=>$('copyBtn').textContent='Copy review text for MyPTHub',2500)});
 
 // ---------- Volume log (stored on this phone) ----------
 const LOGKEY='mfc-log';
