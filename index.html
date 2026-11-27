@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mojo Technique Review</title>
 <link rel="icon" href="mojo-dojo-badge.png">
-<link rel="apple-touch-icon" href="mojo-dojo-badge.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Mojo Review">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;900&display=swap" rel="stylesheet">
@@ -116,7 +121,7 @@ details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;alig
   <div class="viewpick" id="viewPick"></div>
   <button class="btn" id="startBtn">Start technique review</button>
   <button class="btn ghost" id="progBtn">My progress</button>
-  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v9</span></p>
+  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v10</span></p>
 </section>
 
 <section id="live" class="view">
@@ -154,9 +159,9 @@ details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;alig
     <div class="vol" id="volLine"></div>
     <button class="btn pink" id="saveBtn">Save set to my progress</button>
   </div>
-  <button class="btn pink" id="imgBtn">Save review as an image</button>
-  <button class="btn" id="copyBtn">Copy review text for MyPTHub</button>
-  <p class="small">Paste it into your MyPTHub chat with Loz, or screenshot this screen and send it through.</p>
+  <button class="btn pink" id="imgBtn">Send my review to Loz</button>
+  <p class="small">Tap it and pick MyPTHub from the list if it's there. If it isn't, choose Save Image, then open your MyPTHub chat with Loz and attach the picture from your photos. The written review is copied too, so you can paste it in underneath.</p>
+  <button class="btn ghost" id="copyBtn">Copy review text only</button>
   <button class="btn" id="nextViewBtn" hidden>Now film a set front-on</button>
   <button class="btn ghost" id="againBtn">Do another set</button>
 </section>
@@ -936,7 +941,21 @@ async function reviewImage(){
   if(pics.length)y+=ph+capH;
   for(const [h,ls] of fixL){x.fillStyle='#e8075f';x.font=F3;x.fillText(h,40,y);y+=44;x.fillStyle='#fff';x.font=F4;for(const l of ls){x.fillText(l,40,y);y+=40}y+=10}
   x.fillStyle='rgba(255,255,255,.6)';x.font='500 24px Montserrat,sans-serif';x.fillText('by The Mojo Mentor®',40,c.height-36);
-  const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='mojo-technique-review.png';document.body.appendChild(a);a.click();a.remove();
+  return c;
+}
+function saveImg(c){const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='mojo-technique-review.png';document.body.appendChild(a);a.click();a.remove()}
+// Send to Loz: opens the phone's share sheet with the review picture (MyPTHub, Photos, Messages...). Text goes on the clipboard too.
+async function sendToLoz(){
+  const b=$('imgBtn'),reset=()=>setTimeout(()=>b.textContent='Send my review to Loz',3500);b.textContent='Getting it ready...';
+  const c=await reviewImage(),text=fullReport();
+  try{await navigator.clipboard.writeText(text)}catch(_){}
+  const blob=await new Promise(r=>c.toBlob(r,'image/png')),safe=exName.replace(/[^a-z0-9]+/gi,'-').toLowerCase();
+  const file=blob&&new File([blob],`technique-review-${safe}.png`,{type:'image/png'});
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:'Mojo Technique Review',text:`Technique Review: ${exName}`});b.textContent='Sent! Check it landed in your MyPTHub chat';reset();return}
+    catch(e){if(e&&e.name==='AbortError'){b.textContent='Send my review to Loz';return}}
+  }
+  saveImg(c);b.textContent='Saved to your phone. Attach it in MyPTHub chat';reset();
 }
 function fullReport(){const kg=+$('kg').value||0,rp=+$('repsIn').value||0;
   return [...reportHead,kg?`Weight ${kg} kg, volume ${fmt(kg*rp)} kg`:'',reportText].filter(Boolean).join('\n')}
@@ -946,9 +965,9 @@ if(location.hash==='#selftest')window.__mfc={onFrame,classify,LIB,PAT,
   report,inject:a=>{reps=a},view:()=>setView,light:()=>$('light').textContent,
   end:t=>{if(activeSig){const evs=['L','R'].map(s=>({s,ev:counters[activeSig][s].flush(t)})).filter(x=>x.ev);
     if(evs.length===2&&Math.abs(evs[0].ev.t-evs[1].ev.t)<.9)evs.pop();for(const e of evs)finishRep(e.ev)}return {n:reps.length,sig:activeSig,flags:reps.map(r=>r.flags),tech:reps.map(r=>r.tech)}}};
-$('imgBtn').addEventListener('click',()=>reviewImage());
+$('imgBtn').addEventListener('click',()=>sendToLoz());
 $('copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(fullReport());$('copyBtn').textContent='Copied! Paste it in MyPTHub'}catch(_){$('copyBtn').textContent='Copy blocked, screenshot instead'}
-  setTimeout(()=>$('copyBtn').textContent='Copy review text for MyPTHub',2500)});
+  setTimeout(()=>$('copyBtn').textContent='Copy review text only',2500)});
 
 // ---------- Volume log (stored on this phone) ----------
 const LOGKEY='mfc-log';
