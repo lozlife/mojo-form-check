@@ -36,6 +36,7 @@ input:focus,button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 .results button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #2a2a2a;background:transparent;color:var(--w);font:inherit;padding:12px 14px;cursor:pointer;min-height:44px}
 .results button:hover,.results button:focus{background:#2a2a2a}
 .results small{color:var(--g)}
+.qlabel{margin:12px 0 6px;text-transform:none;font-weight:700}
 .picked{background:#1b1b1b;border-radius:14px;padding:12px 14px;margin-top:14px}
 .picked h3{font-size:22px}
 .picked select{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:2px solid #333;background:#111;color:var(--w);margin-top:6px}
@@ -109,13 +110,13 @@ details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;alig
     <input id="exSearch" type="text" autocomplete="off" placeholder="Type an exercise, e.g. goblet squat" aria-controls="exList">
     <div class="results" id="exList" role="listbox" hidden></div>
   </div>
-  <div class="chips" id="quick" style="margin-top:10px"></div>
+  <div id="quick" style="margin-top:4px"></div>
   <div class="picked" id="picked"></div>
   <div class="tips" id="tips"></div>
   <div class="viewpick" id="viewPick"></div>
   <button class="btn" id="startBtn">Start technique review</button>
   <button class="btn ghost" id="progBtn">My progress</button>
-  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v8</span></p>
+  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v9</span></p>
 </section>
 
 <section id="live" class="view">
@@ -736,13 +737,15 @@ function finishRep(ev){
 }
 
 // ---------- Setup screen: search the library or type anything ----------
+const POPULAR=['Barbell Back Squat','Bodyweight Squats','Leg Press','Lat Pulldown Wide Grip','Seated Chest Press (Pin Loaded)','Barbell Romanian Deadlift','Seated Leg Curl'];
 function recent(){try{return JSON.parse(localStorage.getItem('mfc-recent')||'[]')}catch(_){return []}}
 function pushRecent(n){const r=[n,...recent().filter(x=>x!==n)].slice(0,6);try{localStorage.setItem('mfc-recent',JSON.stringify(r))}catch(_){}}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function pick(name,p){const same=name===exName&&(!p||p===pat);exName=name;pat=p||findLib(name)?.p||classify(name);if(!same)setView=firstView(pat);/* re-tapping the same exercise keeps the chosen angle */$('exSearch').value='';$('exList').hidden=true;renderSetup()}
 function renderSetup(){
-  const quick=[...new Set([...recent(),'Seated Chest Press (Pin Loaded)','Leg Press','Lat Pulldown Wide Grip'])].slice(0,6);
-  $('quick').innerHTML=quick.map(n=>`<button class="chip" data-q="${esc(n)}" aria-pressed="${n===exName}">${esc(n)}</button>`).join('');
+  const chip=n=>`<button class="chip" data-q="${esc(n)}" aria-pressed="${n===exName}">${esc(n)}</button>`,rec=recent();
+  $('quick').innerHTML=(rec.length?`<div class="small qlabel">Recent</div><div class="chips">${rec.map(chip).join('')}</div>`:'')+
+    `<div class="small qlabel">Popular</div><div class="chips">${POPULAR.map(chip).join('')}</div>`;
   $('picked').innerHTML=`<span class="small">Selected</span><h3>${esc(exName)}</h3>
     <label class="small" for="patSel">Counts as</label>
     <select id="patSel">${Object.entries(PAT).map(([k,v])=>`<option value="${k}"${k===pat?' selected':''}>${v.label}</option>`).join('')}</select>
