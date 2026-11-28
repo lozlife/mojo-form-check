@@ -121,14 +121,14 @@ details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;alig
   <div class="viewpick" id="viewPick"></div>
   <button class="btn" id="startBtn">Start technique review</button>
   <button class="btn ghost" id="progBtn">My progress</button>
-  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v14</span></p>
+  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v15</span></p>
 </section>
 
 <section id="live" class="view">
   <div class="stage" id="stage">
     <video id="video" playsinline muted></video>
     <canvas id="canvas"></canvas>
-    <div class="hud"><div class="reps">REP<b id="repCount">0</b></div><div class="status" id="status">Warming up the AI coach…</div></div>
+    <div class="hud"><div class="reps">REP<b id="repCount">0</b></div><div class="status" id="status">Warming up the AI coach…</div><div class="small" id="voiceTag" style="opacity:.75">Voice: Loz</div></div>
     <div class="gate" id="gate"><div class="light" id="light">Getting your camera set up…</div></div>
     <div class="cue hide" id="cue"></div>
   </div>
@@ -814,22 +814,26 @@ function show(v){for(const s of document.querySelectorAll('.view'))s.classList.t
 
 // ---------- Voice ----------
 // Plays Loz's ElevenLabs clips from voice/<key>.mp3, falls back to the phone's voice if a clip is missing
-const clip=new Audio();clip.preload='auto';let queue=[],clipsOk=false,HAVE=new Set();
-// voice/clips.json lists which lines have been recorded in Loz's voice; any line not on it uses the phone's voice
-fetch('voice/clips.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(a=>{HAVE=new Set(a);clipsOk=HAVE.size>0}).catch(()=>{});
+const clip=new Audio();clip.preload='auto';clip.setAttribute('playsinline','');let queue=[],clipsOk=true,HAVE=null,voiceMode='loz';
+// voice/clips.json lists the lines recorded in Loz's voice. Until it loads (or if it can't), every line tries the recording first.
+fetch('voice/clips.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(a=>{if(a&&a.length)HAVE=new Set(a)}).catch(()=>{});
 const hasTTS='speechSynthesis' in window;
+function voiceTag(){const el=$('voiceTag');if(el)el.textContent=voiceMode==='loz'?'Voice: Loz':'Voice: phone backup, tap Voice on to fix'}
 function speakOne(k,next){if(!hasTTS){next&&next();return}try{
   const u=new SpeechSynthesisUtterance(T(k));
-  const vs=speechSynthesis.getVoices(),v=vs.find(v=>/en-AU/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang));if(v)u.voice=v;
+  const vs=speechSynthesis.getVoices(),v=vs.find(v=>/en-AU/i.test(v.lang))||vs.find(v=>/en-GB/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang));if(v)u.voice=v;
   u.lang='en-AU';u.rate=1.05;u.volume=1;let done=false;const go=()=>{if(done)return;done=true;next&&next()};
   u.onend=go;u.onerror=go;setTimeout(go,6000);speechSynthesis.speak(u)}catch(_){next&&next()}}
-function tts(keys){if(!hasTTS)return;try{if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel()}catch(_){}
-  queue=[...keys];playNext()}
+function tts(keys){queue=[...keys];playNext()}
 if(hasTTS){try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices()}catch(_){}}
+function playClip(k){clip.src=`voice/${k}.mp3?v=15`;clip.volume=1;const p=clip.play();
+  if(p&&p.then)p.then(()=>{if(voiceMode!=='loz'){voiceMode='loz';voiceTag()}}).catch(e=>{console.warn('clip',k,e&&e.name);
+    if(e&&e.name==='NotAllowedError'){voiceMode='phone';voiceTag()}speakOne(k,playNext)})}
 function playNext(){const k=queue.shift();if(!k)return;
-  if(!HAVE.has(k))return speakOne(k,playNext);
-  clip.src=`voice/${k}.mp3`;clip.volume=1;clip.play().catch(()=>speakOne(k,playNext))}
+  if(HAVE&&!HAVE.has(k))return speakOne(k,playNext);
+  playClip(k)}
 clip.addEventListener('ended',playNext);
+clip.addEventListener('error',()=>{const k=(clip.src.match(/voice\/([^.]+)\.mp3/)||[])[1];if(k)speakOne(k,playNext)});
 function say(keys,append){if(!voice)return;keys=keys.filter(Boolean);if(!keys.length)return;
   const busy=!clip.paused||(hasTTS&&speechSynthesis.speaking)||queue.length;
   if(append&&busy){queue.push(...keys);return}
@@ -920,7 +924,7 @@ function flushReps(){const t=performance.now()/1000;if(!activeSig)return;
   if(evs.length===2&&Math.abs(evs[0].ev.t-evs[1].ev.t)<.9)evs.pop();
   for(const e of evs){if(lastEvt&&lastEvt.side!==e.s&&e.ev.t-lastEvt.t<.9)continue;finishRep(e.ev)}}
 $('flipBtn').addEventListener('click',async()=>{facing=facing==='user'?'environment':'user';try{await startCam()}catch(e){console.error(e)}});
-$('muteBtn').addEventListener('click',()=>{voice=!voice;$('muteBtn').textContent=voice?'Voice on':'Voice off';if(voice)say(['ready']);if(!voice){queue=[];try{clip.pause();speechSynthesis.cancel()}catch(_){}}});
+$('muteBtn').addEventListener('click',()=>{if(voiceMode!=='loz'&&voice){voiceMode='loz';say(['ready']);voiceTag();return}voice=!voice;$('muteBtn').textContent=voice?'Voice on':'Voice off';if(voice)say(['ready']);if(!voice){queue=[];try{clip.pause();speechSynthesis.cancel()}catch(_){}}});
 $('endBtn').addEventListener('click',()=>{running=false;flushReps();recStop();if(reps.length)say(['set_done'],true);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;report()});
 $('againBtn').addEventListener('click',()=>{renderSetup();show('setup')});
 $('nextViewBtn').addEventListener('click',()=>{setView='front';renderSetup();$('startBtn').click()});   // straight into the front-on set
@@ -1016,7 +1020,7 @@ function fullReport(){const kg=+$('kg').value||0,rp=+$('repsIn').value||0;
 if(location.hash==='#selftest')window.__mfc={onFrame,classify,LIB,PAT,
   set:(name,p,lim)=>{exName=name;pat=p||findLib(name)?.p||classify(name);limits=new Set(lim||[]);resetEngine();techFrames=[];snapBest=null;stage='review'},
   gate:(view)=>{stage='check';okSince=0;setView=view||firstView(pat);return ()=>({stage,light:$('light').textContent})},
-  report,inject:a=>{reps=a},sayT:k=>{voice=true;say(k)},clipSrc:()=>clip.src,have:()=>HAVE.size,qlen:()=>queue.length,recTest:{start:st=>{stream=st;running=true;stage='review';recBlobs=[];recStart()},cut:i=>recCut(i),stop:()=>{running=false;recStop()},blobs:()=>recBlobs.map(b=>b&&{size:b.size,type:b.type}),mime:()=>recMime},view:()=>setView,light:()=>$('light').textContent,
+  report,inject:a=>{reps=a},sayT:k=>{voice=true;say(k)},clipSrc:()=>clip.src,have:()=>HAVE?HAVE.size:-1,qlen:()=>queue.length,recTest:{start:st=>{stream=st;running=true;stage='review';recBlobs=[];recStart()},cut:i=>recCut(i),stop:()=>{running=false;recStop()},blobs:()=>recBlobs.map(b=>b&&{size:b.size,type:b.type}),mime:()=>recMime},view:()=>setView,light:()=>$('light').textContent,
   end:t=>{if(activeSig){const evs=['L','R'].map(s=>({s,ev:counters[activeSig][s].flush(t)})).filter(x=>x.ev);
     if(evs.length===2&&Math.abs(evs[0].ev.t-evs[1].ev.t)<.9)evs.pop();for(const e of evs)finishRep(e.ev)}return {n:reps.length,sig:activeSig,flags:reps.map(r=>r.flags),tech:reps.map(r=>r.tech)}}};
 $('imgBtn').addEventListener('click',()=>openSend());
