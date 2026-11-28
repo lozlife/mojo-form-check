@@ -121,7 +121,7 @@ details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;alig
   <div class="viewpick" id="viewPick"></div>
   <button class="btn" id="startBtn">Start technique review</button>
   <button class="btn ghost" id="progBtn">My progress</button>
-  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v15</span></p>
+  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v16</span></p>
 </section>
 
 <section id="live" class="view">
@@ -826,7 +826,7 @@ function speakOne(k,next){if(!hasTTS){next&&next();return}try{
   u.onend=go;u.onerror=go;setTimeout(go,6000);speechSynthesis.speak(u)}catch(_){next&&next()}}
 function tts(keys){queue=[...keys];playNext()}
 if(hasTTS){try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices()}catch(_){}}
-function playClip(k){clip.src=`voice/${k}.mp3?v=15`;clip.volume=1;const p=clip.play();
+function playClip(k){clip.src=`voice/${k}.mp3?v=16`;clip.volume=1;const p=clip.play();
   if(p&&p.then)p.then(()=>{if(voiceMode!=='loz'){voiceMode='loz';voiceTag()}}).catch(e=>{console.warn('clip',k,e&&e.name);
     if(e&&e.name==='NotAllowedError'){voiceMode='phone';voiceTag()}speakOne(k,playNext)})}
 function playNext(){const k=queue.shift();if(!k)return;
