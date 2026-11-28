@@ -121,7 +121,7 @@ details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;alig
   <div class="viewpick" id="viewPick"></div>
   <button class="btn" id="startBtn">Start technique review</button>
   <button class="btn ghost" id="progBtn">My progress</button>
-  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v12</span></p>
+  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v13</span></p>
 </section>
 
 <section id="live" class="view">
@@ -163,7 +163,14 @@ details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;alig
     <b id="sendHead">You've got this</b>
     <div id="sendMsg">Use the cues above on your next set. There's no need to send this to Loz unless something feels really off.</div>
     <button class="btn ghost" id="imgBtn" style="margin-top:10px">Having trouble? Send this to Loz</button>
-    <p class="small" style="margin:8px 0 0">This sends a picture of your review plus a short video of your trickiest rep. Pick MyPTHub if it shows up, or tap Save to put them in your photos, then attach both in your MyPTHub chat with Loz with a quick note about what's bugging you.</p>
+    <div id="sendSteps" hidden style="margin-top:12px">
+      <div><b style="color:var(--y)">Step 1.</b> Save the photo of your review</div>
+      <button class="btn pink" id="savePhotoBtn" style="margin-top:6px">Save photo</button>
+      <div id="vidStep" style="margin-top:14px"><b style="color:var(--y)">Step 2.</b> Save the video of your trickiest rep</div>
+      <button class="btn pink" id="saveVidBtn" style="margin-top:6px">Save video</button>
+      <p class="small" style="margin:8px 0 0">When the menu pops up, tap Save Image or Save Video so it goes into your photos. Don't tap Copy, that only copies the words.</p>
+      <div style="margin-top:14px"><b style="color:var(--y)" id="lastStepNo">Step 3.</b> Open MyPTHub, go to your chat with Loz, tap the attach button and add the photo and video from your camera roll, with a quick note about what's bugging you.</div>
+    </div>
   </div>
   <button class="btn" id="nextViewBtn" hidden>Now film a set front-on</button>
   <button class="btn ghost" id="againBtn">Do another set</button>
@@ -944,7 +951,7 @@ function report(){
   const stuck=n>=3&&(avg<60||fixes.some(([,v])=>v>=Math.ceil(n*.75)&&v>=3)),ib=$('imgBtn');
   $('sendHead').textContent=!n?'Nothing to send yet':stuck?'Worth a second opinion':'You\'ve got this';
   $('sendMsg').textContent=!n?'Check the filming tips and try another set.':stuck?'The same thing kept popping up this set. Give the cues another go, and if it still feels off, send this to Loz so she can take a look.':'Use the cues above on your next set. There\'s no need to send this to Loz unless something feels really off.';
-  ib.className='btn '+(stuck?'pink':'ghost');ib.textContent=stuck?'Send this to Loz':'Having trouble? Send this to Loz';ib.dataset.lbl=ib.textContent;ib.hidden=!n;
+  $('sendSteps').hidden=true;sendFiles={photo:null,video:null};ib.className='btn '+(stuck?'pink':'ghost');ib.textContent=stuck?'Send this to Loz':'Having trouble? Send this to Loz';ib.hidden=!n;
   const nb=$('nextViewBtn');nb.hidden=!(FILM[pat].view==='both'&&setView==='side'&&n>0);
   show('report');
 }
@@ -972,23 +979,31 @@ async function reviewImage(){
   return c;
 }
 // Send to Loz: opens the phone's share sheet with the review picture (MyPTHub, Photos, Messages...). Text goes on the clipboard too.
-async function sendToLoz(){
-  const b=$('imgBtn'),lbl=b.dataset.lbl||b.textContent,reset=()=>setTimeout(()=>b.textContent=lbl,4500);b.dataset.lbl=lbl;b.textContent='Getting it ready...';
+// Send to Loz: save the review photo and the worst-rep video to the phone, one at a time (most reliable on iPhone),
+// then attach them in MyPTHub chat. Files are built when the steps open so each save button shares straight away inside the tap.
+let sendFiles={photo:null,video:null};
+async function openSend(){
+  const b=$('imgBtn');b.textContent='Getting it ready...';
   await sleep(300);   // let the last rep's clip finish saving
   const c=await reviewImage(),safe=exName.replace(/[^a-z0-9]+/gi,'-').toLowerCase();
   const blob=await new Promise(r=>c.toBlob(r,'image/png'));
-  const files=blob?[new File([blob],`technique-review-${safe}.png`,{type:'image/png'})]:[];
+  sendFiles.photo=blob?new File([blob],`technique-review-${safe}.png`,{type:'image/png'}):null;
   // the worst rep (lowest score, earliest if tied) as a short video
   const wi=reps.map((r,i)=>({r,i})).filter(x=>recBlobs[x.i]).sort((a,b)=>a.r.score-b.r.score||a.i-b.i)[0];
-  if(wi){const v=recBlobs[wi.i],ext=/mp4/.test(v.type)?'mp4':'webm';files.push(new File([v],`rep-${wi.i+1}-${safe}.${ext}`,{type:v.type.split(';')[0]}))}
-  const can=f=>{try{return !!(navigator.canShare&&navigator.canShare({files:f}))}catch(_){return false}};
-  const share=async f=>{await navigator.share({files:f,title:'Mojo Technique Review',text:`Technique Review: ${exName}`})};
-  try{
-    if(files.length&&can(files)){await share(files);b.textContent=files.length>1?'Sent! Check the photo and video landed in MyPTHub':'Sent! Check it landed in your MyPTHub chat';reset();return}
-    if(files[0]&&can([files[0]])){await share([files[0]]);if(files[1])dl(files[1]);b.textContent=files[1]?'Photo shared, video saved to your downloads':'Sent! Check it landed in your MyPTHub chat';reset();return}
-  }catch(e){if(e&&e.name==='AbortError'){b.textContent=lbl;return}}
-  files.forEach(dl);b.textContent=files.length>1?'Photo and video saved. Attach them in MyPTHub chat':'Saved to your phone. Attach it in MyPTHub chat';reset();
+  sendFiles.video=null;
+  if(wi){const v=recBlobs[wi.i],ext=/mp4/.test(v.type)?'mp4':'webm';sendFiles.video=new File([v],`rep-${wi.i+1}-${safe}.${ext}`,{type:v.type.split(';')[0]})}
+  $('vidStep').hidden=$('saveVidBtn').hidden=!sendFiles.video;$('lastStepNo').textContent=sendFiles.video?'Step 3.':'Step 2.';
+  $('savePhotoBtn').textContent='Save photo';$('saveVidBtn').textContent='Save video';
+  b.hidden=true;$('sendSteps').hidden=false;$('sendSteps').scrollIntoView({behavior:'smooth',block:'center'});
 }
+async function saveFile(f,btn,done){
+  if(!f)return;
+  let ok=false;try{ok=!!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(_){}
+  if(ok){try{await navigator.share({files:[f]});btn.textContent=done+' ✓';return}catch(e){if(e&&e.name==='AbortError')return}}
+  dl(f);btn.textContent=done+' ✓ (check your downloads)';
+}
+$('savePhotoBtn').addEventListener('click',e=>saveFile(sendFiles.photo,e.currentTarget,'Photo saved'));
+$('saveVidBtn').addEventListener('click',e=>saveFile(sendFiles.video,e.currentTarget,'Video saved'));
 function dl(f){const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
 function fullReport(){const kg=+$('kg').value||0,rp=+$('repsIn').value||0;
   return [...reportHead,kg?`Weight ${kg} kg, volume ${fmt(kg*rp)} kg`:'',reportText].filter(Boolean).join('\n')}
@@ -998,7 +1013,7 @@ if(location.hash==='#selftest')window.__mfc={onFrame,classify,LIB,PAT,
   report,inject:a=>{reps=a},recTest:{start:st=>{stream=st;running=true;stage='review';recBlobs=[];recStart()},cut:i=>recCut(i),stop:()=>{running=false;recStop()},blobs:()=>recBlobs.map(b=>b&&{size:b.size,type:b.type}),mime:()=>recMime},view:()=>setView,light:()=>$('light').textContent,
   end:t=>{if(activeSig){const evs=['L','R'].map(s=>({s,ev:counters[activeSig][s].flush(t)})).filter(x=>x.ev);
     if(evs.length===2&&Math.abs(evs[0].ev.t-evs[1].ev.t)<.9)evs.pop();for(const e of evs)finishRep(e.ev)}return {n:reps.length,sig:activeSig,flags:reps.map(r=>r.flags),tech:reps.map(r=>r.tech)}}};
-$('imgBtn').addEventListener('click',()=>sendToLoz());
+$('imgBtn').addEventListener('click',()=>openSend());
 
 
 // ---------- Volume log (stored on this phone) ----------
