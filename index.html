@@ -121,7 +121,7 @@ details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;alig
   <div class="viewpick" id="viewPick"></div>
   <button class="btn" id="startBtn">Start technique review</button>
   <button class="btn ghost" id="progBtn">My progress</button>
-  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v11</span></p>
+  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v12</span></p>
 </section>
 
 <section id="live" class="view">
@@ -163,7 +163,7 @@ details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;alig
     <b id="sendHead">You've got this</b>
     <div id="sendMsg">Use the cues above on your next set. There's no need to send this to Loz unless something feels really off.</div>
     <button class="btn ghost" id="imgBtn" style="margin-top:10px">Having trouble? Send this to Loz</button>
-    <p class="small" style="margin:8px 0 0">This sends a picture of your review, including the freeze frames of your reps. Pick MyPTHub if it shows up, or tap Save Image and attach the photo in your MyPTHub chat with Loz, with a quick note about what's bugging you.</p>
+    <p class="small" style="margin:8px 0 0">This sends a picture of your review plus a short video of your trickiest rep. Pick MyPTHub if it shows up, or tap Save to put them in your photos, then attach both in your MyPTHub chat with Loz with a quick note about what's bugging you.</p>
   </div>
   <button class="btn" id="nextViewBtn" hidden>Now film a set front-on</button>
   <button class="btn ghost" id="againBtn">Do another set</button>
@@ -687,7 +687,7 @@ function frameCheck(lm,W,H){
   if(issue){okSince=0;light.className='light';light.textContent=T(issue).replace(/\.$/,'');
     if(lastNag.k!==issue||t-lastNag.t>7){say([issue]);lastNag={k:issue,t}}}
   else{if(!okSince)okSince=t;const left=Math.max(0,1.5-(t-okSince));light.className='light ok';light.textContent=left>0?'Hold still… green light coming':'Green light!';
-    if(t-okSince>=1.5){stage='review';resetEngine();techFrames=[];snapBest=null;say(['ready']);$('gate').hidden=true;
+    if(t-okSince>=1.5){stage='review';resetEngine();techFrames=[];snapBest=null;recBlobs=[];recStart();say(['ready']);$('gate').hidden=true;
       $('status').textContent=`${exName} · ${setView==='any'?'':setView==='side'?'side-on · ':'front-on · '}reviewing`}}
 }
 
@@ -736,7 +736,7 @@ function finishRep(ev){
   r.flags=[...new Set(f)].filter(k=>!off.has(k)).sort((a,b)=>CAT_ORDER.indexOf(CAT(a))-CAT_ORDER.indexOf(CAT(b)));
   r.score=Math.max(25,100-20*r.flags.length);
   r.img=snapBest!=null?snapCanvas.toDataURL('image/jpeg',.7):null;snapBest=null;
-  reps.push(r);$('repCount').textContent=reps.length;
+  reps.push(r);$('repCount').textContent=reps.length;recCut(reps.length-1);
   // coach like a 1:1: correct what matters, don't repeat the same cue every rep, praise good reps now and then
   if(r.flags.length){cleanRun=0;const k=r.flags[0];cue(T(k));
     if(k!==lastSpoken||reps.length%2===0){say([k]);lastSpoken=k}}
@@ -857,6 +857,26 @@ function snapshot(img,W,H,b){
   sctx.fillStyle='#e8075f';for(const q in P){if(P[q].v<.5)continue;sctx.beginPath();sctx.arc(X(P[q]),Y(P[q]),4,0,7);sctx.fill()}
 }
 
+// ---------- Rep clips: the camera is recorded one rep at a time, so the worst rep can be saved as a short video ----------
+let recorder=null,recBlobs=[],recMime='';
+const REC_TYPES=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'];
+function recStart(){
+  if(!stream||typeof MediaRecorder==='undefined')return;
+  if(!recMime)recMime=REC_TYPES.find(t=>{try{return MediaRecorder.isTypeSupported(t)}catch(_){return false}})||'';
+  try{const r=new MediaRecorder(stream,recMime?{mimeType:recMime,videoBitsPerSecond:1500000}:{videoBitsPerSecond:1500000}),parts=[];
+    r.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
+    r.onstop=()=>{if(r._rep!=null&&parts.length)recBlobs[r._rep]=new Blob(parts,{type:r.mimeType||recMime||'video/webm'})};
+    r.start();recorder=r}catch(e){console.error(e);recorder=null}
+}
+// close the clip for the rep that just finished, and start the next one if the set is still going
+function recCut(repIdx){
+  const r=recorder;recorder=null;
+  if(r&&r.state!=='inactive'){r._rep=repIdx;try{r.stop()}catch(_){}}
+  if(running&&stage==='review')recStart();
+}
+function recStop(){const r=recorder;recorder=null;if(r&&r.state!=='inactive'){r._rep=null;try{r.stop()}catch(_){}}}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
 // ---------- Camera + model ----------
 async function startCam(){
   if(stream)stream.getTracks().forEach(t=>t.stop());
@@ -870,7 +890,7 @@ async function loop(){
 }
 $('startBtn').addEventListener('click',async()=>{
   try{localStorage.setItem('mfc-name',$('name').value.trim())}catch(_){}
-  pushRecent(exName);resetEngine();techFrames=[];snapBest=null;lastSpoken=null;cleanRun=0;stage='check';okSince=0;lastNag={k:null,t:0};$('gate').hidden=false;$('light').className='light';$('light').textContent=setView==='front'?'Front-on set: face the camera, head to toe in frame':setView==='side'?'Side-on set: turn side-on, head to toe in frame':'Getting your camera set up…';$('repCount').textContent='0';
+  pushRecent(exName);recStop();recBlobs=[];resetEngine();techFrames=[];snapBest=null;lastSpoken=null;cleanRun=0;stage='check';okSince=0;lastNag={k:null,t:0};$('gate').hidden=false;$('light').className='light';$('light').textContent=setView==='front'?'Front-on set: face the camera, head to toe in frame':setView==='side'?'Side-on set: turn side-on, head to toe in frame':'Getting your camera set up…';$('repCount').textContent='0';
   if(hasTTS&&!clipsOk){try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(' '))}catch(_){}}   // unlock speech inside the tap
   say(['intro']);
   if(!hasTTS&&!clipsOk)$('status').textContent='Voice cues need Safari or Chrome, not an in-app browser';
@@ -888,7 +908,7 @@ function flushReps(){const t=performance.now()/1000;if(!activeSig)return;
   for(const e of evs){if(lastEvt&&lastEvt.side!==e.s&&e.ev.t-lastEvt.t<.9)continue;finishRep(e.ev)}}
 $('flipBtn').addEventListener('click',async()=>{facing=facing==='user'?'environment':'user';try{await startCam()}catch(e){console.error(e)}});
 $('muteBtn').addEventListener('click',()=>{voice=!voice;$('muteBtn').textContent=voice?'Voice on':'Voice off';if(voice)say(['ready']);if(!voice){queue=[];try{clip.pause();speechSynthesis.cancel()}catch(_){}}});
-$('endBtn').addEventListener('click',()=>{running=false;flushReps();if(reps.length)say(['set_done'],true);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;report()});
+$('endBtn').addEventListener('click',()=>{running=false;flushReps();recStop();if(reps.length)say(['set_done'],true);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;report()});
 $('againBtn').addEventListener('click',()=>{renderSetup();show('setup')});
 $('nextViewBtn').addEventListener('click',()=>{setView='front';renderSetup();$('startBtn').click()});   // straight into the front-on set
 
@@ -951,26 +971,31 @@ async function reviewImage(){
   x.fillStyle='rgba(255,255,255,.6)';x.font='500 24px Montserrat,sans-serif';x.fillText('by The Mojo Mentor®',40,c.height-36);
   return c;
 }
-function saveImg(c){const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='mojo-technique-review.png';document.body.appendChild(a);a.click();a.remove()}
 // Send to Loz: opens the phone's share sheet with the review picture (MyPTHub, Photos, Messages...). Text goes on the clipboard too.
 async function sendToLoz(){
-  const b=$('imgBtn'),lbl=b.dataset.lbl||b.textContent,reset=()=>setTimeout(()=>b.textContent=lbl,3500);b.dataset.lbl=lbl;b.textContent='Getting it ready...';
-  const c=await reviewImage(),text=fullReport();
-  try{await navigator.clipboard.writeText(text)}catch(_){}
-  const blob=await new Promise(r=>c.toBlob(r,'image/png')),safe=exName.replace(/[^a-z0-9]+/gi,'-').toLowerCase();
-  const file=blob&&new File([blob],`technique-review-${safe}.png`,{type:'image/png'});
-  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
-    try{await navigator.share({files:[file],title:'Mojo Technique Review',text:`Technique Review: ${exName}`});b.textContent='Sent! Check it landed in your MyPTHub chat';reset();return}
-    catch(e){if(e&&e.name==='AbortError'){b.textContent=lbl;return}}
-  }
-  saveImg(c);b.textContent='Saved to your phone. Attach it in MyPTHub chat';reset();
+  const b=$('imgBtn'),lbl=b.dataset.lbl||b.textContent,reset=()=>setTimeout(()=>b.textContent=lbl,4500);b.dataset.lbl=lbl;b.textContent='Getting it ready...';
+  await sleep(300);   // let the last rep's clip finish saving
+  const c=await reviewImage(),safe=exName.replace(/[^a-z0-9]+/gi,'-').toLowerCase();
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+  const files=blob?[new File([blob],`technique-review-${safe}.png`,{type:'image/png'})]:[];
+  // the worst rep (lowest score, earliest if tied) as a short video
+  const wi=reps.map((r,i)=>({r,i})).filter(x=>recBlobs[x.i]).sort((a,b)=>a.r.score-b.r.score||a.i-b.i)[0];
+  if(wi){const v=recBlobs[wi.i],ext=/mp4/.test(v.type)?'mp4':'webm';files.push(new File([v],`rep-${wi.i+1}-${safe}.${ext}`,{type:v.type.split(';')[0]}))}
+  const can=f=>{try{return !!(navigator.canShare&&navigator.canShare({files:f}))}catch(_){return false}};
+  const share=async f=>{await navigator.share({files:f,title:'Mojo Technique Review',text:`Technique Review: ${exName}`})};
+  try{
+    if(files.length&&can(files)){await share(files);b.textContent=files.length>1?'Sent! Check the photo and video landed in MyPTHub':'Sent! Check it landed in your MyPTHub chat';reset();return}
+    if(files[0]&&can([files[0]])){await share([files[0]]);if(files[1])dl(files[1]);b.textContent=files[1]?'Photo shared, video saved to your downloads':'Sent! Check it landed in your MyPTHub chat';reset();return}
+  }catch(e){if(e&&e.name==='AbortError'){b.textContent=lbl;return}}
+  files.forEach(dl);b.textContent=files.length>1?'Photo and video saved. Attach them in MyPTHub chat':'Saved to your phone. Attach it in MyPTHub chat';reset();
 }
+function dl(f){const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
 function fullReport(){const kg=+$('kg').value||0,rp=+$('repsIn').value||0;
   return [...reportHead,kg?`Weight ${kg} kg, volume ${fmt(kg*rp)} kg`:'',reportText].filter(Boolean).join('\n')}
 if(location.hash==='#selftest')window.__mfc={onFrame,classify,LIB,PAT,
   set:(name,p,lim)=>{exName=name;pat=p||findLib(name)?.p||classify(name);limits=new Set(lim||[]);resetEngine();techFrames=[];snapBest=null;stage='review'},
   gate:(view)=>{stage='check';okSince=0;setView=view||firstView(pat);return ()=>({stage,light:$('light').textContent})},
-  report,inject:a=>{reps=a},view:()=>setView,light:()=>$('light').textContent,
+  report,inject:a=>{reps=a},recTest:{start:st=>{stream=st;running=true;stage='review';recBlobs=[];recStart()},cut:i=>recCut(i),stop:()=>{running=false;recStop()},blobs:()=>recBlobs.map(b=>b&&{size:b.size,type:b.type}),mime:()=>recMime},view:()=>setView,light:()=>$('light').textContent,
   end:t=>{if(activeSig){const evs=['L','R'].map(s=>({s,ev:counters[activeSig][s].flush(t)})).filter(x=>x.ev);
     if(evs.length===2&&Math.abs(evs[0].ev.t-evs[1].ev.t)<.9)evs.pop();for(const e of evs)finishRep(e.ev)}return {n:reps.length,sig:activeSig,flags:reps.map(r=>r.flags),tech:reps.map(r=>r.tech)}}};
 $('imgBtn').addEventListener('click',()=>sendToLoz());
