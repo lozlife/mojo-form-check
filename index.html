@@ -564,7 +564,7 @@ const findLib=n=>LIB.find(e=>e.n.toLowerCase()===String(n).trim().toLowerCase())
 
 // ---------- State ----------
 const $=id=>document.getElementById(id);
-let exName='Seated Chest Press (Pin Loaded)',pat='chestm',facing='environment',voice=true,stream=null,running=false,pose=null,busy=false;
+let exName='Seated Chest Press (Pin Loaded)',pat='chestm',facing='user',voice=true,stream=null,running=false,pose=null,busy=false;
 let reps=[],lostSince=0,lastLostSay=0,counters={},activeSig=null,locked=false,lastEvt=null,bestRange=0,drawSide='L',lastSeenSide={};
 
 // ---------- One rep counter per body measure per side ----------
@@ -771,6 +771,7 @@ function renderSetup(){
   const angle=setView==='any'?'from the side or front, wherever the moving joints are easiest to see':setView==='side'?'side-on, so the camera sees your profile':'front-on, facing the camera';
   $('tips').innerHTML=`<b>How to film</b>${filmPic(setView,F.land)}
     <ol class="filmsteps">
+      <li>The camera opens on your <b>selfie camera</b> so you can see yourself and the green light. Tap <b>Flip camera</b> if a mate is filming you.</li>
       <li>Prop your phone ${F.land?'<b>landscape</b> (sideways)':'<b>portrait</b> (upright)'} at about <b>hip height</b>, on a bench, step or water bottle, or have a mate hold it still. Not on the floor.</li>
       <li>Stand <b>2 to 3 metres away</b> so you're in frame <b>head to toe</b>${F.hands?', including your hands at the very top':''}.</li>
       <li>Film <b>${angle}</b>. ${setView==='any'?'':WHY[setView]}</li>
@@ -826,18 +827,49 @@ function speakOne(k,next){if(!hasTTS){next&&next();return}try{
   u.onend=go;u.onerror=go;setTimeout(go,6000);speechSynthesis.speak(u)}catch(_){next&&next()}}
 function tts(keys){queue=[...keys];playNext()}
 if(hasTTS){try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices()}catch(_){}}
-function playClip(k){clip.src=`voice/${k}.mp3?v=16`;clip.volume=1;const p=clip.play();
-  if(p&&p.then)p.then(()=>{if(voiceMode!=='loz'){voiceMode='loz';voiceTag()}}).catch(e=>{console.warn('clip',k,e&&e.name);
+// Loz's clips play through Web Audio: once it's unlocked by a tap it stays unlocked, so restarting the camera for the
+// front-on set, the share sheet or locking the phone between sets can't knock her voice out. Every tap re-unlocks it,
+// and if it's ever blocked the plain audio element, then the phone's voice, step in for that line only.
+const CV='v=17',isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1);
+// iOS 17+: play like a media app so the silent switch doesn't mute the cues (older iOS keeps the audio element, which already does)
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(_){}
+const AC=window.AudioContext||window.webkitAudioContext,useWA=!!AC&&(!isIOS||'audioSession' in navigator);
+let actx=null,src=null,tok=0,elOn=false,pend=false,preloaded=false;const bufs={},loading={};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function ac(){if(!useWA)return null;if(!actx){try{actx=new AC()}catch(_){return null}}return actx}
+function loadBuf(k){if(bufs[k])return Promise.resolve(bufs[k]);if(loading[k])return loading[k];const c=ac();if(!c)return Promise.reject(new Error('no audio'));
+  return loading[k]=fetch(`voice/${k}.mp3?${CV}`).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()})
+    .then(a=>new Promise((res,rej)=>c.decodeAudioData(a,res,rej))).then(b=>(bufs[k]=b)).catch(e=>{delete loading[k];throw e})}
+function preloadAll(){if(preloaded||!HAVE||!ac())return;preloaded=true;
+  (async()=>{for(const k of ['intro','ready','set_done',...HAVE]){if(HAVE.has(k))await loadBuf(k).catch(()=>{})}})()}
+// Call inside any tap: wakes the audio up (iOS only allows this from a real touch)
+function unlockAudio(){const c=ac();
+  if(c&&c.state!=='running'){try{c.resume()}catch(_){}try{const s=c.createBufferSource();s.buffer=c.createBuffer(1,1,22050);s.connect(c.destination);s.start(0)}catch(_){}}
+  preloadAll()}
+for(const ev of ['touchend','click'])document.addEventListener(ev,unlockAudio,{capture:true,passive:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&actx&&actx.state!=='running')actx.resume().catch(()=>{})});
+function lozOk(){if(voiceMode!=='loz'){voiceMode='loz';voiceTag()}}
+function stopSrc(){if(src){const s=src;src=null;try{s.onended=null;s.stop()}catch(_){}}}
+async function playClip(k){const my=++tok,c=ac();pend=true;
+  if(c){try{
+    if(c.state!=='running')await Promise.race([c.resume(),wait(400)]).catch(()=>{});
+    const b=await loadBuf(k);if(my!==tok)return;
+    if(c.state==='running'){stopSrc();const s=c.createBufferSource();s.buffer=b;s.connect(c.destination);
+      s.onended=()=>{if(src===s){src=null;playNext()}};s.start(0);src=s;pend=false;lozOk();return}
+  }catch(e){console.warn('webaudio',k,e)}if(my!==tok)return}
+  pend=false;elPlay(k,my)}
+function elPlay(k,my){elOn=true;clip.src=`voice/${k}.mp3?${CV}`;clip.volume=1;const p=clip.play();
+  if(p&&p.then)p.then(lozOk).catch(e=>{console.warn('clip',k,e&&e.name);if(my!==tok)return;elOn=false;
     if(e&&e.name==='NotAllowedError'){voiceMode='phone';voiceTag()}speakOne(k,playNext)})}
 function playNext(){const k=queue.shift();if(!k)return;
   if(HAVE&&!HAVE.has(k))return speakOne(k,playNext);
   playClip(k)}
-clip.addEventListener('ended',playNext);
-clip.addEventListener('error',()=>{const k=(clip.src.match(/voice\/([^.]+)\.mp3/)||[])[1];if(k)speakOne(k,playNext)});
+clip.addEventListener('ended',()=>{if(elOn){elOn=false;playNext()}});
+clip.addEventListener('error',()=>{if(!elOn)return;elOn=false;const k=(clip.src.match(/voice\/([^.]+)\.mp3/)||[])[1];if(k)speakOne(k,playNext)});
 function say(keys,append){if(!voice)return;keys=keys.filter(Boolean);if(!keys.length)return;
-  const busy=!clip.paused||(hasTTS&&speechSynthesis.speaking)||queue.length;
+  const busy=pend||!!src||!clip.paused||(hasTTS&&speechSynthesis.speaking)||queue.length;
   if(append&&busy){queue.push(...keys);return}
-  try{clip.pause()}catch(_){}try{if(hasTTS&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel()}catch(_){}
+  tok++;pend=false;stopSrc();elOn=false;try{clip.pause()}catch(_){}try{if(hasTTS&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel()}catch(_){}
   queue=keys;playNext()}
 let cueTimer=0;
 function cue(t,good){const c=$('cue');c.textContent=t;c.classList.toggle('good',!!good);c.classList.remove('hide');clearTimeout(cueTimer);cueTimer=setTimeout(()=>c.classList.add('hide'),3500)}
@@ -899,6 +931,7 @@ async function startCam(){
   if(stream)stream.getTracks().forEach(t=>t.stop());
   stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}}});
   const v=$('video');v.srcObject=stream;await v.play();$('stage').classList.toggle('mirror',facing==='user');
+  if(actx&&actx.state!=='running')actx.resume().catch(()=>{});   // starting the camera can pause audio on iPhone
 }
 async function loop(){
   if(!running)return;const v=$('video');
@@ -1020,7 +1053,7 @@ function fullReport(){const kg=+$('kg').value||0,rp=+$('repsIn').value||0;
 if(location.hash==='#selftest')window.__mfc={onFrame,classify,LIB,PAT,
   set:(name,p,lim)=>{exName=name;pat=p||findLib(name)?.p||classify(name);limits=new Set(lim||[]);resetEngine();techFrames=[];snapBest=null;stage='review'},
   gate:(view)=>{stage='check';okSince=0;setView=view||firstView(pat);return ()=>({stage,light:$('light').textContent})},
-  report,inject:a=>{reps=a},sayT:k=>{voice=true;say(k)},clipSrc:()=>clip.src,have:()=>HAVE?HAVE.size:-1,qlen:()=>queue.length,recTest:{start:st=>{stream=st;running=true;stage='review';recBlobs=[];recStart()},cut:i=>recCut(i),stop:()=>{running=false;recStop()},blobs:()=>recBlobs.map(b=>b&&{size:b.size,type:b.type}),mime:()=>recMime},view:()=>setView,light:()=>$('light').textContent,
+  report,inject:a=>{reps=a},sayT:k=>{voice=true;say(k)},clipSrc:()=>clip.src,audio:()=>({wa:useWA,state:actx&&actx.state,src:!!src,bufs:Object.keys(bufs).length,mode:voiceMode,facing}),have:()=>HAVE?HAVE.size:-1,qlen:()=>queue.length,recTest:{start:st=>{stream=st;running=true;stage='review';recBlobs=[];recStart()},cut:i=>recCut(i),stop:()=>{running=false;recStop()},blobs:()=>recBlobs.map(b=>b&&{size:b.size,type:b.type}),mime:()=>recMime},view:()=>setView,light:()=>$('light').textContent,
   end:t=>{if(activeSig){const evs=['L','R'].map(s=>({s,ev:counters[activeSig][s].flush(t)})).filter(x=>x.ev);
     if(evs.length===2&&Math.abs(evs[0].ev.t-evs[1].ev.t)<.9)evs.pop();for(const e of evs)finishRep(e.ev)}return {n:reps.length,sig:activeSig,flags:reps.map(r=>r.flags),tech:reps.map(r=>r.tech)}}};
 $('imgBtn').addEventListener('click',()=>openSend());

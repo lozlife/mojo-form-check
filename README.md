@@ -53,3 +53,8 @@ If a clip is missing, the app falls back to the phone's built-in voice for that 
 - Movements that need both angles (squats, lunges, leg press, bridges) prompt one set side-on and one front-on.
 - After tapping start, a green-light check makes sure the whole body (and hands for overhead work) is in frame, they're the right distance, facing the right way and the light is OK, with spoken fixes, before the review begins.
 - mojo-dojo-badge.png is The Mojo Dojo logo in a circle, used in the header and as the home-screen icon.
+
+## Voice and camera (v17)
+- Loz's clips play through Web Audio, unlocked by every tap, so restarting the camera for the front-on set, the share sheet or locking the phone between sets no longer drops her voice to the phone's backup voice. The audio element and the phone's voice are still there as backups, one line at a time.
+- On iPhone (iOS 17+) the cues play like a media app, so the silent switch doesn't mute them.
+- The camera now opens on the selfie (front) camera so clients can see themselves and the green light. Flip camera still switches to the back camera.
