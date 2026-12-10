@@ -54,6 +54,13 @@ input:focus,button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 .gate .light{margin:0 12px 70px;background:rgba(17,17,17,.85);border:3px solid var(--p);border-radius:16px;padding:12px 16px;font-weight:800;font-size:18px;text-align:center}
 .gate .light.ok{border-color:var(--y);color:var(--y)}
 .gate[hidden],.cpanel[hidden]{display:none}
+.coachsw{display:flex;align-items:center;gap:12px;width:100%;margin-top:14px;padding:12px 14px;border-radius:16px;border:2px dashed #3fd0c9;background:rgba(63,208,201,.08);color:var(--w);font:inherit;text-align:left;cursor:pointer;min-height:64px}
+.coachsw[aria-checked=true]{border-style:solid;background:#3fd0c9;color:#111}
+.cs-ico{font-size:26px;flex:none}.cs-txt{flex:1}.cs-txt b{display:block;font-size:17px}.cs-txt small{display:block;font-size:13px;opacity:.8}
+.cs-trk{flex:none;width:52px;height:30px;border-radius:999px;background:#333;position:relative;transition:background .2s}
+.cs-knob{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+.coachsw[aria-checked=true] .cs-trk{background:#111}.coachsw[aria-checked=true] .cs-knob{left:25px;background:#3fd0c9}
+
 .tips{background:#1b1b1b;border-left:4px solid var(--y);border-radius:12px;padding:12px 14px;margin-top:18px}
 .tips ul{margin:6px 0 0;padding-left:20px}
 .btn{display:block;width:100%;border:0;border-radius:14px;padding:16px;font:inherit;font-size:18px;font-weight:900;cursor:pointer;margin-top:20px;background:var(--y);color:var(--k);min-height:52px}
@@ -127,7 +134,7 @@ details{margin-top:12px}
   <div class="viewpick" id="viewPick"></div>
   <button class="btn" id="startBtn">Start technique review</button>
   <button class="btn ghost" id="progBtn">My progress</button>
-  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v18</span></p>
+  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v19</span></p>
 </section>
 
 <section id="live" class="view">
@@ -909,8 +916,7 @@ function renderSetup(){
     <button class="linkbtn" id="linkBtn">Copy link to this exercise for MyPTHub</button>
     <div class="small" style="margin-top:6px">Range limits (optional). Tap any joint with a restriction and depth checks for it ease off.</div>
     <div class="chips" style="margin-top:8px">${Object.keys(LIMITS).map(l=>`<button class="chip" data-lim="${l}" aria-pressed="${limits.has(l)}">${l}</button>`).join('')}</div>
-    <div class="chips" style="margin-top:10px"><button class="chip" data-coach="1" aria-pressed="${coach}">Coach view</button></div>
-    <div class="small" style="margin-top:4px">Shows live angles, speed and a rep by rep checks table. Handy for Loz, optional for you.</div>`;
+    <button class="coachsw" data-coach="1" role="switch" aria-checked="${coach}"><span class="cs-ico" aria-hidden="true">📊</span><span class="cs-txt"><b>Coach view ${coach?'on':'off'}</b><small>Live angles, speed and a rep by rep checks table</small></span><span class="cs-trk" aria-hidden="true"><span class="cs-knob"></span></span></button>`;
   const F=FILM[pat];if(!['side','front','any'].includes(setView)||(F.view!=='both'&&F.view!=='any'&&setView!==F.view))setView=firstView(pat);
   const angle=setView==='any'?'from the side or front, wherever the moving joints are easiest to see':setView==='side'?'side-on, so the camera sees your profile':'front-on, facing the camera';
   $('tips').innerHTML=`<b>How to film</b>${filmPic(setView,F.land)}
