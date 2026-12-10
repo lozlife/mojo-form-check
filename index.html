@@ -134,7 +134,7 @@ details{margin-top:12px}
   <div class="viewpick" id="viewPick"></div>
   <button class="btn" id="startBtn">Start technique review</button>
   <button class="btn ghost" id="progBtn">My progress</button>
-  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v19</span></p>
+  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v20</span></p>
 </section>
 
 <section id="live" class="view">
@@ -194,6 +194,15 @@ details{margin-top:12px}
 <section id="progress" class="view">
   <h2>My progress</h2>
   <p class="small">Volume is weight × reps, added up for each training day. Saved on this phone.</p>
+  <details class="fix good" id="pHow" style="margin-top:8px"><summary><b style="margin:0">How your progress is saved</b></summary>
+    <div>Your sets are saved privately on this phone, in the browser you're using right now. Nothing is uploaded, so only you can see them.</div>
+    <div style="margin-top:8px"><b style="display:inline">Keep it safe:</b></div>
+    <div>1. Always open the app the same way. On iPhone, the home screen icon and Safari keep separate logs, so sets saved in one won't show in the other. The home screen icon is best (in Safari tap Share, then Add to Home Screen).</div>
+    <div>2. Don't use private browsing, and clearing your browser history or website data will wipe your log.</div>
+    <div>3. A new phone starts fresh. Before you switch, or every month or so, tap Download my log to keep a copy.</div>
+    <div style="margin-top:8px"><b style="display:inline">Sharing with Loz:</b> tap Copy progress for MyPTHub, then paste it into your chat with Loz.</div>
+  </details>
+  <p class="small" id="pMode"></p>
   <div class="chips" id="pCards"></div>
   <div id="pBody"></div>
   <button class="btn" id="pCopy">Copy progress for MyPTHub</button>
@@ -1250,6 +1259,8 @@ const logged=()=>{const m=new Map();for(const e of getLog())m.set(e.ex,e.t);retu
 function renderProgress(){
   const names=logged();if(!pex||!names.includes(pex))pex=names.includes(exName)?exName:names[0];
   $('pCards').innerHTML=names.map(n=>`<button class="chip" data-p="${esc(n)}" aria-pressed="${n===pex}">${esc(n)}</button>`).join('');
+  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;$('pHow').open=!names.length;
+  $('pMode').textContent=standalone?'You\'re using the home screen app, so keep opening it from that icon.':'You\'re using the app in your browser. Keep opening it this way, or add it to your home screen and start your log there.';
   if(!pex){$('pBody').innerHTML='<div class="empty" style="margin-top:16px">No sets saved yet. Finish a set, add the weight and tap save.</div>';return}
   const ss=sessions(pex),sets=getLog().map((e,i)=>({...e,i})).filter(e=>e.ex===pex).reverse();
   const bw=ss.every(x=>x.vol===0),unit=bw?'reps':'kg',val=x=>bw?x.reps:x.vol;   // bodyweight moves track total reps instead
