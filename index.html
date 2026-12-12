@@ -28,7 +28,7 @@ header h1{font-size:28px;font-weight:900}header h1 span{color:var(--y)}
 header small{color:var(--g)}
 .view{display:none}.view.on{display:block}
 label.f{display:block;font-weight:700;margin:18px 0 6px}
-input[type=text]{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:2px solid #333;background:#1b1b1b;color:var(--w)}
+input[type=text],input[type=email],#acCode{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:2px solid #333;background:#1b1b1b;color:var(--w)}
 input:focus,button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .card{border:2px solid #333;background:#1b1b1b;color:var(--w);border-radius:16px;padding:14px 10px;font:inherit;font-weight:700;text-align:center;cursor:pointer;min-height:64px}
@@ -54,6 +54,14 @@ input:focus,button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 .gate .light{margin:0 12px 70px;background:rgba(17,17,17,.85);border:3px solid var(--p);border-radius:16px;padding:12px 16px;font-weight:800;font-size:18px;text-align:center}
 .gate .light.ok{border-color:var(--y);color:var(--y)}
 .gate[hidden],.cpanel[hidden]{display:none}
+.acct{margin-top:14px;padding:14px;border-radius:16px;background:var(--c2,#1b1b1b);border:1px solid #2c2c2c}
+.acct b{display:block;font-size:16px}.acct-row{display:flex;gap:8px;margin-top:10px}.acct-row input{flex:1;min-width:0;background:#111}
+.acct-in{display:flex;align-items:center;gap:10px}.acct-in>div{flex:1}.acct-in .small{display:block}
+.linkbtn{background:none;border:0;color:var(--g);text-decoration:underline;margin-top:8px;padding:6px 0;cursor:pointer;font:inherit;font-size:13px}
+.coachbtn{margin-top:10px;background:#3fd0c9;color:#111}
+.cclient{background:#1b1b1b;border-radius:12px;padding:10px 12px;margin-top:8px}.cclient summary{cursor:pointer}.cclient summary .small{display:block}
+.cex{margin-top:8px}.cex table{width:100%}
+
 .coachsw{display:flex;align-items:center;gap:12px;width:100%;margin-top:14px;padding:12px 14px;border-radius:16px;border:2px dashed #3fd0c9;background:rgba(63,208,201,.08);color:var(--w);font:inherit;text-align:left;cursor:pointer;min-height:64px}
 .coachsw[aria-checked=true]{border-style:solid;background:#3fd0c9;color:#111}
 .cs-ico{font-size:26px;flex:none}.cs-txt{flex:1}.cs-txt b{display:block;font-size:17px}.cs-txt small{display:block;font-size:13px;opacity:.8}
@@ -134,7 +142,8 @@ details{margin-top:12px}
   <div class="viewpick" id="viewPick"></div>
   <button class="btn" id="startBtn">Start technique review</button>
   <button class="btn ghost" id="progBtn">My progress</button>
-  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v20</span></p>
+  <div class="acct" id="acct"></div>
+  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v21</span></p>
 </section>
 
 <section id="live" class="view">
@@ -191,6 +200,14 @@ details{margin-top:12px}
   <button class="btn ghost" id="againBtn">Do another set</button>
 </section>
 
+<section id="coach" class="view">
+  <h2>Coach page</h2>
+  <p class="small">Only coaches can see this page. Clients only ever see their own sets.</p>
+  <div id="cBody"></div>
+  <button class="btn ghost" id="cRefresh">Refresh</button>
+  <button class="btn ghost" id="cBack">Back</button>
+</section>
+
 <section id="progress" class="view">
   <h2>My progress</h2>
   <p class="small">Volume is weight × reps, added up for each training day. Saved on this phone.</p>
@@ -208,10 +225,12 @@ details{margin-top:12px}
   <button class="btn" id="pCopy">Copy progress for MyPTHub</button>
   <button class="btn ghost" id="pCsv">Download my log (CSV)</button>
   <button class="btn ghost" id="pBack">Back</button>
+  <button class="small linkbtn" id="pDelAcct" hidden>Delete my account and saved data</button>
 </section>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 {
 // Every spoken line. gen-voice.mjs reads this block to make the ElevenLabs clips.
@@ -909,6 +928,81 @@ function drawChecks(x,y0,W,draw){
   if(reps.length>12){x.fillStyle='rgba(255,255,255,.6)';x.font='500 22px Montserrat,sans-serif';x.fillText(`Showing the first 12 of ${reps.length} reps`,40,y+26)}
   return h}
 
+// ---------- Account: sign in with an emailed code, sync sets, coach page ----------
+const SB_URL='https://cmorewyspgbuomumfchp.supabase.co',SB_KEY='sb_publishable_LqPAjQgAuVcOFvGSBIbszA_qRmfKTZX';
+let sb=null,me=null,meProf=null,acctStep='email',acctEmail='',acctMsg='';
+try{if(window.supabase)sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit'}})}catch(e){console.warn('supabase',e)}
+const iso=t=>new Date(t).toISOString();
+function renderAcct(){const el=$('acct');if(!el)return;
+  if(!sb){el.innerHTML='';return}
+  if(me){el.innerHTML=`<div class="acct-in"><div><b>Signed in</b><span class="small">${esc(me.email||'')} · your sets save to your account</span></div><button class="chip" id="acOut">Sign out</button></div>
+    ${meProf?.is_coach?'<button class="btn coachbtn" id="acCoach">Coach page: all clients</button>':''}`;return}
+  const msg=acctMsg?`<div class="small" style="color:var(--y);margin-top:6px">${esc(acctMsg)}</div>`:'';
+  el.innerHTML=acctStep==='email'?`<b>Save your progress to your account</b>
+    <div class="small">So your sets follow you to any phone and Loz can see how you're going. Optional.</div>
+    <div class="acct-row"><input id="acEmail" type="email" autocomplete="email" inputmode="email" placeholder="Your email" value="${esc(acctEmail)}"><button class="chip" id="acSend">Email me a code</button></div>${msg}
+    <div class="small" style="margin-top:6px;opacity:.7">We keep your name, email and saved sets so you and Loz can track your progress. You can delete it all any time from My progress.</div>`
+   :`<b>Check your email</b><div class="small">We sent a code to ${esc(acctEmail)}. Type it in here (check spam if it's not there in a minute).</div>
+    <div class="acct-row"><input id="acCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code"><button class="chip" id="acVerify">Sign in</button></div>${msg}
+    <button class="small linkbtn" id="acBack">Use a different email</button>`}
+$('acct').addEventListener('click',async e=>{const id=e.target.id;
+  if(id==='acSend'){const em=($('acEmail').value||'').trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(em)){acctMsg='Check your email address.';return renderAcct()}
+    acctEmail=em;acctMsg='Sending…';renderAcct();
+    const {error}=await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}});
+    if(error){acctMsg=/rate|limit/i.test(error.message)?"Too many codes sent just now. Wait a few minutes and try again.":"Couldn't send the code. Check your email and try again.";console.warn(error)}else{acctStep='code';acctMsg=''}renderAcct()}
+  if(id==='acVerify'){const code=($('acCode').value||'').replace(/\D/g,'');if(code.length<6){acctMsg='Type the code from the email.';return renderAcct()}
+    acctMsg='Checking…';renderAcct();const {error}=await sb.auth.verifyOtp({email:acctEmail,token:code,type:'email'});
+    if(error){acctMsg="That code didn't work. Check it, or send a new one.";console.warn(error);renderAcct()}else{acctMsg='';acctStep='email'}}
+  if(id==='acBack'){acctStep='email';acctMsg='';renderAcct()}
+  if(id==='acOut'){await sb.auth.signOut()}
+  if(id==='acCoach'){openCoach()}
+});
+async function loadMe(session){me=session?.user||null;meProf=null;
+  if(me){const {data}=await sb.from('profiles').select('*').eq('id',me.id).maybeSingle();meProf=data;
+    const nm=$('name').value.trim();if(nm&&data&&data.name!==nm)sb.from('profiles').update({name:nm}).eq('id',me.id).then(()=>{});
+    if(!nm&&data?.name){$('name').value=data.name;try{localStorage.setItem('mfc-name',data.name)}catch(_){}}
+    syncSets()}
+  renderAcct()}
+// upload anything only on this phone, then pull down anything only in the account
+async function syncSets(){if(!me)return;try{
+  const l=getLog();if(l.length){const rows=l.map(e=>({done_at:iso(e.t),exercise:e.ex,reps:e.reps,kg:e.kg,score:e.score??null}));
+    const {error}=await sb.from('form_sets').upsert(rows,{onConflict:'user_id,done_at,exercise',ignoreDuplicates:true});if(error)console.warn('sync up',error)}
+  const {data,error}=await sb.from('form_sets').select('done_at,exercise,reps,kg,score').eq('user_id',me.id).order('done_at');if(error)throw error;
+  const have=new Set(l.map(e=>e.t+'|'+e.ex));let add=0;
+  for(const r of data){const t=Date.parse(r.done_at);if(!have.has(t+'|'+r.exercise)){l.push({t,ex:r.exercise,reps:r.reps,kg:+r.kg,score:r.score});add++}}
+  if(add){l.sort((a,b)=>a.t-b.t);setLog(l)}
+  if($('progress').classList.contains('on'))renderProgress()
+}catch(e){console.warn('sync',e)}}
+function cloudSave(e,detail){if(!me)return;sb.from('form_sets').insert({done_at:iso(e.t),exercise:e.ex,reps:e.reps,kg:e.kg,score:e.score??null,detail:detail||null}).then(({error})=>{if(error)console.warn('save',error)})}
+function cloudDel(e){if(!me||!e)return;sb.from('form_sets').delete().eq('user_id',me.id).eq('done_at',iso(e.t)).eq('exercise',e.ex).then(({error})=>{if(error)console.warn('del',error)})}
+async function deleteAccount(){if(!me)return false;const {error}=await sb.rpc('delete_my_account');if(error){console.warn(error);return false}await sb.auth.signOut();return true}
+// start once the rest of the page script has loaded
+setTimeout(()=>{renderAcct();if(sb)sb.auth.onAuthStateChange((ev,session)=>{if(['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT'].includes(ev))setTimeout(()=>loadMe(session),0)})},0);
+
+// ---- Coach page: every client's saved sets ----
+async function openCoach(){show('coach');$('cBody').innerHTML='<div class="empty">Loading your clients…</div>';
+  const [p,s,tr]=await Promise.all([sb.from('profiles').select('id,email,name,is_coach,created_at'),
+    sb.from('form_sets').select('user_id,done_at,exercise,reps,kg,score').order('done_at',{ascending:false}).limit(2000),
+    sb.from('trackers').select('user_id,updated_at')]);
+  if(p.error||s.error){$('cBody').innerHTML='<div class="empty">Couldn\'t load clients. Check you\'re signed in as a coach.</div>';return}
+  const sets={},trk={};for(const r of s.data)(sets[r.user_id]=sets[r.user_id]||[]).push(r);for(const t of tr.data||[])trk[t.user_id]=t.updated_at;
+  const cl=p.data.filter(x=>!x.is_coach).map(x=>({...x,sets:sets[x.id]||[],last:(sets[x.id]||[])[0]?.done_at||x.created_at})).sort((a,b)=>a.last<b.last?1:-1);
+  if(!cl.length){$('cBody').innerHTML='<div class="empty">No clients have signed in yet. Once they save a set while signed in, they\'ll show up here.</div>';return}
+  const dd=t=>new Date(t).toLocaleDateString('en-AU',{day:'numeric',month:'short'});
+  $('cBody').innerHTML=`<p class="small">${cl.length} client${cl.length>1?'s':''}, most recently active first. Tap a client to see their sets.</p>`+cl.map(c=>{
+    const wk=c.sets.filter(r=>Date.now()-Date.parse(r.done_at)<7*864e5),vol=wk.reduce((t,r)=>t+r.kg*r.reps,0),sc=c.sets.slice(0,10).filter(r=>r.score!=null),avg=sc.length?Math.round(sc.reduce((t,r)=>t+r.score,0)/sc.length):null;
+    const byEx={};for(const r of c.sets)(byEx[r.exercise]=byEx[r.exercise]||[]).push(r);
+    return `<details class="cclient"><summary><b>${esc(c.name||c.email)}</b><span class="small">${c.name?esc(c.email)+' · ':''}${c.sets.length} set${c.sets.length===1?'':'s'} · last ${dd(c.last)}${avg!=null?' · form '+avg+'%':''}</span></summary>
+      <div class="small" style="margin:6px 0">Last 7 days: ${wk.length} sets, ${fmt(vol)} kg volume${trk[c.id]?` · tracker updated ${dd(trk[c.id])}`:''}</div>
+      ${Object.entries(byEx).map(([ex,rs])=>`<div class="cex"><b>${esc(ex)}</b><table><tbody>${rs.slice(0,8).map(r=>`<tr><td>${dd(r.done_at)}</td><td>${r.reps} × ${+r.kg} kg</td><td class="r">${r.score!=null?r.score+'%':''}</td></tr>`).join('')}</tbody></table></div>`).join('')||'<div class="small">No sets saved yet.</div>'}
+    </details>`}).join('')}
+$('cBack').addEventListener('click',()=>show('setup'));
+$('cRefresh').addEventListener('click',openCoach);
+$('pDelAcct').addEventListener('click',async e=>{const b=e.currentTarget;
+  if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Tap again to permanently delete your account and every set saved to it';b.style.color='#e8075f';return}
+  b.textContent='Deleting…';const ok=await deleteAccount();b.dataset.armed='';b.style.color='';
+  b.textContent=ok?'Your account is deleted. Sets on this phone stay here until you delete them.':"Couldn't delete right now. Try again, or ask Loz.";renderProgress()});
+
 // ---------- Setup screen: search the library or type anything ----------
 const POPULAR=['Barbell Back Squat','Bodyweight Squats','Leg Press','Lat Pulldown Wide Grip','Seated Chest Press (Pin Loaded)','Barbell Romanian Deadlift','Seated Leg Curl'];
 function recent(){try{return JSON.parse(localStorage.getItem('mfc-recent')||'[]')}catch(_){return []}}
@@ -1243,8 +1337,8 @@ for(const b of document.querySelectorAll('.step'))b.addEventListener('click',()=
 $('saveBtn').addEventListener('click',()=>{
   const kg=Math.max(0,+$('kg').value||0),rp=Math.round(+$('repsIn').value||0);
   if(!rp){$('saveBtn').textContent='Add the reps first';setTimeout(()=>$('saveBtn').textContent='Save set to my progress',2000);return}
-  if(saved)return;const l=getLog();l.push({t:Date.now(),ex:exName,reps:rp,kg,score:curScore});
-  if(setLog(l)){saved=true;$('saveBtn').textContent='Saved! Do another set or check My progress';updateVol()}
+  if(saved)return;const l=getLog(),ent={t:Date.now(),ex:exName,reps:rp,kg,score:curScore};l.push(ent);
+  if(setLog(l)){saved=true;cloudSave(ent,{view:setView});$('saveBtn').textContent='Saved! Do another set or check My progress';updateVol()}
   else $('saveBtn').textContent="Couldn't save on this phone";
 });
 
@@ -1260,7 +1354,8 @@ function renderProgress(){
   const names=logged();if(!pex||!names.includes(pex))pex=names.includes(exName)?exName:names[0];
   $('pCards').innerHTML=names.map(n=>`<button class="chip" data-p="${esc(n)}" aria-pressed="${n===pex}">${esc(n)}</button>`).join('');
   const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;$('pHow').open=!names.length;
-  $('pMode').textContent=standalone?'You\'re using the home screen app, so keep opening it from that icon.':'You\'re using the app in your browser. Keep opening it this way, or add it to your home screen and start your log there.';
+  $('pDelAcct').hidden=!me;
+  $('pMode').textContent=me?`Signed in as ${me.email}, so your sets are also saved to your account and follow you to any phone.`:standalone?'You\'re using the home screen app, so keep opening it from that icon.':'You\'re using the app in your browser. Keep opening it this way, or add it to your home screen and start your log there.';
   if(!pex){$('pBody').innerHTML='<div class="empty" style="margin-top:16px">No sets saved yet. Finish a set, add the weight and tap save.</div>';return}
   const ss=sessions(pex),sets=getLog().map((e,i)=>({...e,i})).filter(e=>e.ex===pex).reverse();
   const bw=ss.every(x=>x.vol===0),unit=bw?'reps':'kg',val=x=>bw?x.reps:x.vol;   // bodyweight moves track total reps instead
@@ -1289,7 +1384,7 @@ $('progBtn').addEventListener('click',()=>{pex=exName;renderProgress();show('pro
 $('pBack').addEventListener('click',()=>show('setup'));
 $('pCards').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;pex=b.dataset.p;renderProgress()});
 $('pBody').addEventListener('click',e=>{const b=e.target.closest('.del');if(!b)return;
-  if(b.dataset.armed){const l=getLog();l.splice(+b.dataset.i,1);setLog(l);renderProgress()}else{b.dataset.armed=1;b.textContent='Delete?';b.style.color='#e8075f';b.style.fontSize='14px'}});
+  if(b.dataset.armed){const l=getLog();cloudDel(l[+b.dataset.i]);l.splice(+b.dataset.i,1);setLog(l);renderProgress()}else{b.dataset.armed=1;b.textContent='Delete?';b.style.color='#e8075f';b.style.fontSize='14px'}});
 $('pCopy').addEventListener('click',async()=>{const name=$('name').value.trim()||'Client';
   const lines=[`Mojo Form Check progress, ${name}`];
   for(const k of logged()){const ss=sessions(k);const a=ss[ss.length-1],b=ss[ss.length-2],bv=b?cmpVol(a,b):0;

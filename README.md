@@ -64,3 +64,9 @@ If a clip is missing, the app falls back to the phone's built-in voice for that 
 - Every rep now records lifting speed (peak, average, time), worked out from the point carrying the load and scaled from the person's torso length, so speeds are approximate. The report flags how much speed dropped across the set as a fatigue guide.
 - Rep by rep checks table: every measured check per rep marked on target, borderline, fix or eased off for a range limit, plus the speed rows. It's in the report (open by default in Coach view) and always in the saved review photo and copied text, so what clients send Loz has the detail.
 - Fixed: the green light box now disappears once the set starts.
+
+## Accounts and coach page (v21)
+- Optional sign-in with an emailed 6-digit code (Supabase project "Loz Life Clients", Sydney). Signed-in clients' saved sets sync to their account and follow them to any phone; sets already on the phone upload the first time they sign in.
+- Coaches (emails listed in the coach_emails table: loz@ and team@lozlife.com) get a Coach page button showing every client's sets, last 7 days volume and recent form scores. Row level security means clients only ever see their own data.
+- Clients can delete their account and saved data from My progress.
+- Sign-in emails send through Google Workspace SMTP (Supabase > Authentication > Emails).
