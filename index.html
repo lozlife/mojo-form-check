@@ -1008,7 +1008,7 @@ async function openCoach(){show('coach');$('cBody').innerHTML='<div class="empty
     const byEx={};for(const r of c.sets)(byEx[r.exercise]=byEx[r.exercise]||[]).push(r);
     return `<details class="cclient"><summary><b>${esc(c.name||c.email)}</b><span class="small">${c.name?esc(c.email)+' · ':''}${c.sets.length} set${c.sets.length===1?'':'s'} · last ${dd(c.last)}${avg!=null?' · form '+avg+'%':''}</span></summary>
       <div class="small" style="margin:6px 0">Last 7 days: ${wk.length} sets, ${fmt(vol)} kg volume</div>
-      ${trk[c.id]?`<a class="btn coachbtn" style="display:block;text-align:center;text-decoration:none" href="/progress/?client=${c.id}" target="_blank" rel="noopener">Open their Progress Snapshot (updated ${dd(trk[c.id])})</a>`:'<div class="small" style="margin:0 0 6px;opacity:.7">No Progress Snapshot saved yet</div>'}
+      ${trk[c.id]?`<a class="btn coachbtn" style="display:block;text-align:center;text-decoration:none" href="/progress/?client=${c.id}" target="_blank" rel="noopener">Open their Progress Snapshot (updated ${dd(trk[c.id])})</a>`:`<a class="btn coachbtn" style="display:block;text-align:center;text-decoration:none" href="/progress/?client=${c.id}" target="_blank" rel="noopener">Start their Progress Snapshot</a>`}
       ${Object.entries(byEx).map(([ex,rs])=>`<div class="cex"><b>${esc(ex)}</b><table><tbody>${rs.slice(0,8).map(r=>`<tr><td>${dd(r.done_at)}</td><td>${r.reps} × ${+r.kg} kg</td><td class="r">${r.score!=null?r.score+'%':''}</td></tr>`).join('')}</tbody></table></div>`).join('')||'<div class="small">No sets saved yet.</div>'}
     </details>`}).join('')}
 $('cBack').addEventListener('click',()=>show('setup'));

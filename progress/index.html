@@ -607,7 +607,7 @@ body.view-only main .btn:not(#download-summary):not(#print-summary),body.view-on
   var KEY = "mojo-progress-snapshot-v1";
   /* a coach opening a client's snapshot: ?client=<their id> */
   var CLIENT = (function(){ var c = new URLSearchParams(location.search).get("client") || ""; return /^[0-9a-f-]{36}$/i.test(c) ? c.toLowerCase() : null; })();
-  if(CLIENT) document.body.classList.add("view-only");
+
   /* earlier test versions saved under an old name: clear them so the snapshot starts blank */
   try{ localStorage.removeItem("lozlife-coaching-tracker-v1"); }catch(e){}
 
@@ -1457,7 +1457,11 @@ body.view-only main .btn:not(#download-summary):not(#print-summary),body.view-on
   }
   function persist(){
     clearTimeout(timer); timer = null;
-    if(CLIENT){ dirty = false; return true; }
+    if(CLIENT){
+      if(!coachReady){ dirty = false; return true; }
+      state.savedAt = Date.now(); dirty = false; setStatus("saved"); queuePush();
+      return true;
+    }
     try{
       state.savedAt = Date.now();
       localStorage.setItem(KEY, JSON.stringify(state));
@@ -1470,7 +1474,7 @@ body.view-only main .btn:not(#download-summary):not(#print-summary),body.view-on
     }
   }
   function changed(){
-    if(CLIENT) return;
+    if(CLIENT && !coachReady) return;
     dirty = true;
     setStatus("dirty");
     refreshMeta();
@@ -1484,9 +1488,10 @@ body.view-only main .btn:not(#download-summary):not(#print-summary),body.view-on
   }
 
   $("save-btn").addEventListener("click", function(){
-    if(CLIENT) return;
+    if(CLIENT && !coachReady) return;
     if(persist()){
-      if(me) pushNow().then(function(ok){ toast(ok ? "Saved to your account." : "Saved in this browser. It'll sync to your account next time."); });
+      if(CLIENT) pushNow().then(function(ok){ toast(ok ? "Saved to " + clientName + "'s snapshot." : "That didn't save. Check the yellow banner at the top."); });
+      else if(me) pushNow().then(function(ok){ toast(ok ? "Saved to your account." : "Saved in this browser. It'll sync to your account next time."); });
       else toast("Your progress has been saved.");
     }
     else toast("Saving isn't available in this browser, so your answers won't be kept after you close it.");
@@ -1528,6 +1533,7 @@ body.view-only main .btn:not(#download-summary):not(#print-summary),body.view-on
   /* ---------- account: optional sign-in with an emailed code, synced to Supabase ---------- */
   var SB_URL = "https://cmorewyspgbuomumfchp.supabase.co", SB_KEY = "sb_publishable_LqPAjQgAuVcOFvGSBIbszA_qRmfKTZX";
   var OWNER = "mojo-progress-owner";
+  var lastSynced = null, coachReady = false, baseSaved = null, clientName = "this client";
   var sb = null, me = null, isCoach = false, acStep = "email", acEmail = "", acMsg = "", syncMsg = "", pushTimer = null, pulling = false;
   try{ if(window.supabase) sb = window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"implicit"}}); }catch(e){ console.warn("supabase", e); }
 
@@ -1592,13 +1598,25 @@ body.view-only main .btn:not(#download-summary):not(#print-summary),body.view-on
   function syncedNow(){ syncMsg = "Synced " + fmtStamp(Date.now()) + "."; renderAcct(); }
   async function pushNow(){
     clearTimeout(pushTimer); pushTimer = null;
-    if(!me || CLIENT || !state.savedAt) return true;
+    if(CLIENT) return coachPush();
+    if(!me || !state.savedAt) return true;
+    /* if Loz changed it from the coach page since this browser last synced, take hers rather than write over it */
+    var cur = await sb.from("trackers").select("data").eq("user_id", me.id).maybeSingle();
+    var rs = !cur.error && cur.data && cur.data.data && cur.data.data.savedAt || null;
+    if(rs && lastSynced && rs > lastSynced){
+      state = normalize(cur.data.data); snapshots = {}; lastSynced = rs; dirty = false;
+      try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(_){}
+      renderAll(); setStatus("saved"); syncedNow();
+      toast("Loz has updated your snapshot, so we've loaded the latest. If your last change is missing, add it again.");
+      return true;
+    }
     var r = await sb.from("trackers").upsert({user_id:me.id, data:state, updated_at:new Date().toISOString()}, {onConflict:"user_id"});
     if(r.error){ console.warn("push", r.error); syncMsg = "Couldn't reach your account just now, so it's saved in this browser and will sync next time."; renderAcct(); return false; }
+    lastSynced = state.savedAt;
     try{ localStorage.setItem(OWNER, me.id); }catch(_){}
     syncedNow(); return true;
   }
-  function queuePush(){ if(!me || CLIENT) return; clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, 1500); }
+  function queuePush(){ if(!me) return; clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, 1500); }
 
   /* newest wins: take the account copy if it was saved more recently than this browser's */
   async function pull(){
@@ -1611,6 +1629,7 @@ body.view-only main .btn:not(#download-summary):not(#print-summary),body.view-on
       var mine = !owner || owner === me.id;
       if(!mine){ state = defaultState(); snapshots = {}; dirty = false; }
       var remote = r.data && r.data.data && r.data.data.savedAt ? normalize(r.data.data) : null;
+      if(remote) lastSynced = remote.savedAt;
       if(remote && (!state.savedAt || remote.savedAt > state.savedAt) && !dirty){
         state = remote; snapshots = {};
         try{ localStorage.setItem(KEY, JSON.stringify(state)); localStorage.setItem(OWNER, me.id); }catch(_){}
@@ -1631,16 +1650,35 @@ body.view-only main .btn:not(#download-summary):not(#print-summary),body.view-on
   /* coach view: ?client=<id> opens that client's snapshot read only */
   async function loadClient(){
     var ban = $("coach-banner"); ban.hidden = false;
-    if(!me){ ban.innerHTML = '<strong>Coach view.</strong> Sign in on the <a href="/">Technique Review app</a> with your coach email first, then open this link again.'; return; }
+    if(!me){ lockAll(); ban.innerHTML = '<strong>Coach view.</strong> Sign in on the <a href="/">Technique Review app</a> with your coach email first, then open this link again.'; return; }
     var p = await sb.from("profiles").select("is_coach").eq("id", me.id).maybeSingle();
-    if(!(p.data && p.data.is_coach)){ ban.innerHTML = "<strong>Coach view.</strong> Only Loz and the team can open a client's snapshot."; return; }
+    if(!(p.data && p.data.is_coach)){ document.body.classList.add("view-only"); lockAll(); ban.innerHTML = "<strong>Coach view.</strong> Only Loz and the team can open a client's snapshot."; return; }
     var res = await Promise.all([sb.from("trackers").select("data,updated_at").eq("user_id", CLIENT).maybeSingle(), sb.from("profiles").select("name,email").eq("id", CLIENT).maybeSingle()]);
-    var who = res[1].data ? (res[1].data.name || res[1].data.email) : "this client";
-    if(res[0].error){ ban.innerHTML = "<strong>Coach view.</strong> Couldn't load the snapshot. Try refreshing."; return; }
-    if(!res[0].data){ ban.innerHTML = "<strong>Coach view.</strong> " + esc(who) + " hasn't saved a snapshot to their account yet."; return; }
-    state = normalize(res[0].data.data); snapshots = {};
-    renderAll(); lockAll(); setStatus(state.savedAt ? "saved" : "empty");
-    ban.innerHTML = "<strong>Coach view: " + esc(who) + "'s snapshot.</strong> Read only, last saved " + (state.savedAt ? fmtStamp(state.savedAt) : "never") + '. <a href="/#coach">Back to the coach page</a>';
+    var who = clientName = res[1].data ? (res[1].data.name || res[1].data.email) : "this client";
+    if(res[0].error){ lockAll(); ban.innerHTML = "<strong>Coach view.</strong> Couldn't load the snapshot. Try refreshing."; return; }
+    state = res[0].data ? normalize(res[0].data.data) : defaultState(); snapshots = {};
+    baseSaved = res[0].data && res[0].data.data && res[0].data.data.savedAt || null;
+    coachReady = true; document.title = who + " | Mojo Progress Snapshot";
+    renderAll(); setStatus(state.savedAt ? "saved" : "empty");
+    ban.innerHTML = "<strong>Coach view: " + esc(who) + "'s snapshot.</strong> " + (res[0].data ? "Last saved " + (state.savedAt ? fmtStamp(state.savedAt) : "never") + ". " : "They haven't started one yet, so anything you add here will be waiting for them. ") + "Your changes save straight to their account. " + '<a href="/#coach">Back to the coach page</a>';
+  }
+  /* coach edits save straight to the client's account, unless the client saved since the coach opened it */
+  async function coachPush(){
+    if(!coachReady || !state.savedAt) return true;
+    var ban = $("coach-banner");
+    var cur = await sb.from("trackers").select("data").eq("user_id", CLIENT).maybeSingle();
+    if(cur.error){ console.warn(cur.error); ban.innerHTML = "<strong>Coach view: " + esc(clientName) + "'s snapshot.</strong> Couldn't save just now. Check your connection, then press Save Progress."; return false; }
+    var rs = cur.data && cur.data.data && cur.data.data.savedAt || null;
+    if(rs && rs !== baseSaved){
+      coachReady = false; lockAll();
+      ban.innerHTML = "<strong>" + esc(clientName) + " has changed their snapshot since you opened it.</strong> Your last change wasn't saved so nothing of theirs is lost. " + '<a href="' + esc(location.href) + '">Refresh to see their latest</a>, then make your change again.';
+      return false;
+    }
+    var r = await sb.from("trackers").upsert({user_id:CLIENT, data:state, updated_at:new Date().toISOString()}, {onConflict:"user_id"});
+    if(r.error){ console.warn(r.error); ban.innerHTML = "<strong>Coach view: " + esc(clientName) + "'s snapshot.</strong> Couldn't save just now. Press Save Progress to try again."; return false; }
+    baseSaved = state.savedAt;
+    ban.innerHTML = "<strong>Coach view: " + esc(clientName) + "'s snapshot.</strong> Saved to their account " + fmtStamp(state.savedAt) + ". They'll see your changes next time they open it. " + '<a href="/#coach">Back to the coach page</a>';
+    return true;
   }
   function lockAll(){
     document.querySelectorAll("main input, main textarea, main select").forEach(function(c){ c.disabled = true; });
