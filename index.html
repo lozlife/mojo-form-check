@@ -975,7 +975,8 @@ async function loadMe(session){me=session?.user||null;meProf=null;
     const nm=$('name').value.trim();if(nm&&data&&data.name!==nm)sb.from('profiles').update({name:nm}).eq('id',me.id).then(()=>{});
     if(!nm&&data?.name){$('name').value=data.name;try{localStorage.setItem('mfc-name',data.name)}catch(_){}}
     syncSets()}
-  if(!saved)$('saveBtn').textContent=saveLabel();renderAcct()}
+  if(!saved)$('saveBtn').textContent=saveLabel();renderAcct();
+  if(meProf?.is_coach&&location.hash==='#coach'){history.replaceState(null,'',location.pathname);openCoach()}}
 // upload anything only on this phone, then pull down anything only in the account
 async function syncSets(){if(!me)return;try{
   const l=getLog();if(l.length){const rows=l.map(e=>({done_at:iso(e.t),exercise:e.ex,reps:e.reps,kg:e.kg,score:e.score??null}));
@@ -1000,13 +1001,14 @@ async function openCoach(){show('coach');$('cBody').innerHTML='<div class="empty
   if(p.error||s.error){$('cBody').innerHTML='<div class="empty">Couldn\'t load clients. Check you\'re signed in as a coach.</div>';return}
   const sets={},trk={};for(const r of s.data)(sets[r.user_id]=sets[r.user_id]||[]).push(r);for(const t of tr.data||[])trk[t.user_id]=t.updated_at;
   const cl=p.data.filter(x=>!x.is_coach).map(x=>({...x,sets:sets[x.id]||[],last:(sets[x.id]||[])[0]?.done_at||x.created_at})).sort((a,b)=>a.last<b.last?1:-1);
-  if(!cl.length){$('cBody').innerHTML='<div class="empty">No clients have signed in yet. Once they save a set while signed in, they\'ll show up here.</div>';return}
+  if(!cl.length){$('cBody').innerHTML='<div class="empty">No clients have signed in yet. Once they sign in here or on their Progress Snapshot, they\'ll show up here.</div>';return}
   const dd=t=>new Date(t).toLocaleDateString('en-AU',{day:'numeric',month:'short'});
-  $('cBody').innerHTML=`<p class="small">${cl.length} client${cl.length>1?'s':''}, most recently active first. Tap a client to see their sets.</p>`+cl.map(c=>{
+  $('cBody').innerHTML=`<p class="small">${cl.length} client${cl.length>1?'s':''}, most recently active first. Tap a client to see their sets and Progress Snapshot.</p>`+cl.map(c=>{
     const wk=c.sets.filter(r=>Date.now()-Date.parse(r.done_at)<7*864e5),vol=wk.reduce((t,r)=>t+r.kg*r.reps,0),sc=c.sets.slice(0,10).filter(r=>r.score!=null),avg=sc.length?Math.round(sc.reduce((t,r)=>t+r.score,0)/sc.length):null;
     const byEx={};for(const r of c.sets)(byEx[r.exercise]=byEx[r.exercise]||[]).push(r);
     return `<details class="cclient"><summary><b>${esc(c.name||c.email)}</b><span class="small">${c.name?esc(c.email)+' · ':''}${c.sets.length} set${c.sets.length===1?'':'s'} · last ${dd(c.last)}${avg!=null?' · form '+avg+'%':''}</span></summary>
-      <div class="small" style="margin:6px 0">Last 7 days: ${wk.length} sets, ${fmt(vol)} kg volume${trk[c.id]?` · tracker updated ${dd(trk[c.id])}`:''}</div>
+      <div class="small" style="margin:6px 0">Last 7 days: ${wk.length} sets, ${fmt(vol)} kg volume</div>
+      ${trk[c.id]?`<a class="btn coachbtn" style="display:block;text-align:center;text-decoration:none" href="/progress/?client=${c.id}" target="_blank" rel="noopener">Open their Progress Snapshot (updated ${dd(trk[c.id])})</a>`:'<div class="small" style="margin:0 0 6px;opacity:.7">No Progress Snapshot saved yet</div>'}
       ${Object.entries(byEx).map(([ex,rs])=>`<div class="cex"><b>${esc(ex)}</b><table><tbody>${rs.slice(0,8).map(r=>`<tr><td>${dd(r.done_at)}</td><td>${r.reps} × ${+r.kg} kg</td><td class="r">${r.score!=null?r.score+'%':''}</td></tr>`).join('')}</tbody></table></div>`).join('')||'<div class="small">No sets saved yet.</div>'}
     </details>`}).join('')}
 $('cBack').addEventListener('click',()=>show('setup'));

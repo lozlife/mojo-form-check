@@ -70,3 +70,7 @@ If a clip is missing, the app falls back to the phone's built-in voice for that 
 - Coaches (emails listed in the coach_emails table: loz@ and team@lozlife.com) get a Coach page button showing every client's sets, last 7 days volume and recent form scores. Row level security means clients only ever see their own data.
 - Clients can delete their account and saved data from My progress.
 - Sign-in emails send through Google Workspace SMTP (Supabase > Authentication > Emails).
+
+## Mojo Progress Snapshot (/progress/)
+
+The Leopard Print Belt client tracker lives at formcheck.lozlife.com/progress/. It saves in the browser as before, and once a client signs in (same emailed code, same account as the Technique Review app) it syncs to the `trackers` table. The newest save wins between devices. Signing out clears it from that browser. Coaches open a client's snapshot read only from the coach page, which links to `/progress/?client=<id>`.
