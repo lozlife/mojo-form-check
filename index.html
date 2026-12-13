@@ -57,6 +57,9 @@ input:focus,button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 .acct{margin-top:14px;padding:14px;border-radius:16px;background:var(--c2,#1b1b1b);border:1px solid #2c2c2c}
 .acct b{display:block;font-size:16px}.acct-row{display:flex;gap:8px;margin-top:10px}.acct-row input{flex:1;min-width:0;background:#111}
 .acct-in{display:flex;align-items:center;gap:10px}.acct-in>div{flex:1}.acct-in .small{display:block}
+.acct-cta{display:block;width:100%;text-align:left;background:none;border:0;color:var(--w);font:inherit;padding:0;cursor:pointer}
+.acct-cta b{display:block;font-size:16px;color:#3fd0c9}.acct-cta .small{display:block}
+#setup>.acct:first-child{margin:0 0 14px;border-color:#3fd0c9}
 .linkbtn{background:none;border:0;color:var(--g);text-decoration:underline;margin-top:8px;padding:6px 0;cursor:pointer;font:inherit;font-size:13px}
 .coachbtn{margin-top:10px;background:#3fd0c9;color:#111}
 .cclient{background:#1b1b1b;border-radius:12px;padding:10px 12px;margin-top:8px}.cclient summary{cursor:pointer}.cclient summary .small{display:block}
@@ -129,6 +132,7 @@ details{margin-top:12px}
 <header><img class="badge" src="mojo-dojo-badge.png" alt="The Mojo Dojo®" width="64" height="64"><div><h1>Mojo <span>Technique Review</span></h1><small>The Mojo Dojo® · by The Mojo Mentor®</small></div></header>
 
 <section id="setup" class="view on">
+  <div class="acct" id="acct"></div>
   <label class="f" for="name">Your name</label>
   <input id="name" type="text" autocomplete="given-name" placeholder="So Loz knows whose set this is">
   <label class="f" for="exSearch">Exercise</label>
@@ -142,8 +146,7 @@ details{margin-top:12px}
   <div class="viewpick" id="viewPick"></div>
   <button class="btn" id="startBtn">Start technique review</button>
   <button class="btn ghost" id="progBtn">My progress</button>
-  <div class="acct" id="acct"></div>
-  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v21</span></p>
+  <p class="small">This is AI guidance to help you train between sessions with Loz, not a medical assessment. If anything hurts, stop and let Loz know. <span style="opacity:.5">v22</span></p>
 </section>
 
 <section id="live" class="view">
@@ -181,7 +184,8 @@ details{margin-top:12px}
     </div>
     <p class="small">Use the number on the stack, or the total plates loaded. Fix the reps if the AI miscounted.</p>
     <div class="vol" id="volLine"></div>
-    <button class="btn pink" id="saveBtn">Save set to my progress</button>
+    <button class="btn pink" id="saveBtn">Save this set</button>
+    <div class="acct" id="acctR" hidden></div>
   </div>
   <div class="fix" id="sendBox">
     <b id="sendHead">You've got this</b>
@@ -933,36 +937,45 @@ const SB_URL='https://cmorewyspgbuomumfchp.supabase.co',SB_KEY='sb_publishable_L
 let sb=null,me=null,meProf=null,acctStep='email',acctEmail='',acctMsg='';
 try{if(window.supabase)sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit'}})}catch(e){console.warn('supabase',e)}
 const iso=t=>new Date(t).toISOString();
-function renderAcct(){const el=$('acct');if(!el)return;
+function saveLabel(){return me?'Save this set to my account':'Save this set'}
+let acctOpen=false;
+function renderAcct(){
+  const onRep=$('report').classList.contains('on'),el=onRep?$('acctR'):$('acct'),other=onRep?$('acct'):$('acctR');
+  other.innerHTML='';if(onRep){el.hidden=!sb||!!me}
   if(!sb){el.innerHTML='';return}
+  if(onRep&&me)return;
+  if(onRep&&!saved&&!acctOpen&&acctStep==='email'){el.innerHTML=`<div class="small">Tip: sign in and your sets save to your account, not just this phone. <button class="linkbtn" id="acOpen">Sign in</button></div>`;return}
+  if(!onRep&&!me&&!acctOpen&&acctStep==='email'){el.innerHTML=`<button class="acct-cta" id="acOpen"><b>Sign in to save your progress</b><span class="small">Your sets follow you to any phone and Loz can see how you're going. Optional.</span></button>`;return}
   if(me){el.innerHTML=`<div class="acct-in"><div><b>Signed in</b><span class="small">${esc(me.email||'')} · your sets save to your account</span></div><button class="chip" id="acOut">Sign out</button></div>
     ${meProf?.is_coach?'<button class="btn coachbtn" id="acCoach">Coach page: all clients</button>':''}`;return}
   const msg=acctMsg?`<div class="small" style="color:var(--y);margin-top:6px">${esc(acctMsg)}</div>`:'';
-  el.innerHTML=acctStep==='email'?`<b>Save your progress to your account</b>
+  el.innerHTML=acctStep==='email'?`<b>${onRep&&saved?'Saved on this phone. Want it in your account too?':'Save your progress to your account'}</b>
     <div class="small">So your sets follow you to any phone and Loz can see how you're going. Optional.</div>
     <div class="acct-row"><input id="acEmail" type="email" autocomplete="email" inputmode="email" placeholder="Your email" value="${esc(acctEmail)}"><button class="chip" id="acSend">Email me a code</button></div>${msg}
     <div class="small" style="margin-top:6px;opacity:.7">We keep your name, email and saved sets so you and Loz can track your progress. You can delete it all any time from My progress.</div>`
    :`<b>Check your email</b><div class="small">We sent a code to ${esc(acctEmail)}. Type it in here (check spam if it's not there in a minute).</div>
     <div class="acct-row"><input id="acCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code"><button class="chip" id="acVerify">Sign in</button></div>${msg}
     <button class="small linkbtn" id="acBack">Use a different email</button>`}
-$('acct').addEventListener('click',async e=>{const id=e.target.id;
+const acctClick=async e=>{const id=(e.target.closest('[id^=ac]')||e.target).id;
+  if(id==='acOpen'){acctOpen=true;return renderAcct()}
   if(id==='acSend'){const em=($('acEmail').value||'').trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(em)){acctMsg='Check your email address.';return renderAcct()}
     acctEmail=em;acctMsg='Sending…';renderAcct();
     const {error}=await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}});
     if(error){acctMsg=/rate|limit/i.test(error.message)?"Too many codes sent just now. Wait a few minutes and try again.":"Couldn't send the code. Check your email and try again.";console.warn(error)}else{acctStep='code';acctMsg=''}renderAcct()}
   if(id==='acVerify'){const code=($('acCode').value||'').replace(/\D/g,'');if(code.length<6){acctMsg='Type the code from the email.';return renderAcct()}
     acctMsg='Checking…';renderAcct();const {error}=await sb.auth.verifyOtp({email:acctEmail,token:code,type:'email'});
-    if(error){acctMsg="That code didn't work. Check it, or send a new one.";console.warn(error);renderAcct()}else{acctMsg='';acctStep='email'}}
+    if(error){acctMsg="That code didn't work. Check it, or send a new one.";console.warn(error);renderAcct()}else{acctMsg='';acctStep='email';acctOpen=false}}
   if(id==='acBack'){acctStep='email';acctMsg='';renderAcct()}
   if(id==='acOut'){await sb.auth.signOut()}
   if(id==='acCoach'){openCoach()}
-});
+};
+$('acct').addEventListener('click',acctClick);$('acctR').addEventListener('click',acctClick);
 async function loadMe(session){me=session?.user||null;meProf=null;
   if(me){const {data}=await sb.from('profiles').select('*').eq('id',me.id).maybeSingle();meProf=data;
     const nm=$('name').value.trim();if(nm&&data&&data.name!==nm)sb.from('profiles').update({name:nm}).eq('id',me.id).then(()=>{});
     if(!nm&&data?.name){$('name').value=data.name;try{localStorage.setItem('mfc-name',data.name)}catch(_){}}
     syncSets()}
-  renderAcct()}
+  if(!saved)$('saveBtn').textContent=saveLabel();renderAcct()}
 // upload anything only on this phone, then pull down anything only in the account
 async function syncSets(){if(!me)return;try{
   const l=getLog();if(l.length){const rows=l.map(e=>({done_at:iso(e.t),exercise:e.ex,reps:e.reps,kg:e.kg,score:e.score??null}));
@@ -1065,7 +1078,7 @@ $('picked').addEventListener('click',async e=>{
 try{$('name').value=localStorage.getItem('mfc-name')||''}catch(_){}
 {const q=new URLSearchParams(location.search),x=q.get('ex');if(x){const as=q.get('as');pick(findLib(x)?.n||x,PAT[as]?as:undefined)}else renderSetup()}
 
-function show(v){for(const s of document.querySelectorAll('.view'))s.classList.toggle('on',s.id===v);window.scrollTo(0,0)}
+function show(v){for(const s of document.querySelectorAll('.view'))s.classList.toggle('on',s.id===v);window.scrollTo(0,0);try{renderAcct()}catch(_){}}
 
 // ---------- Voice ----------
 // Plays Loz's ElevenLabs clips from voice/<key>.mp3, falls back to the phone's voice if a clip is missing
@@ -1241,7 +1254,7 @@ function report(){
   $('rStrip').innerHTML=withImg.map(x=>`<div class="thumb"><img src="${x.r.img}" alt="Rep ${x.i+1}"><span class="${x.r.flags.length?'bad':'okb'}">${x.i+1}</span></div>`).join('');
   $('rChecks').innerHTML=checksHTML();$('rChecksBox').open=coach;
   $('rRows').innerHTML=reps.map((r,i)=>`<tr><td class="n">${i+1}</td><td>${r.flags.length?r.flags.map(T).join('<br>'):'<span class="ok">Clean rep</span>'}</td><td class="s">${r.score}%</td></tr>`).join('');
-  const last=lastSet(exName);$('kg').value=last?last.kg:'';$('repsIn').value=n;saved=false;$('saveBtn').textContent='Save set to my progress';
+  const last=lastSet(exName);$('kg').value=last?last.kg:'';$('repsIn').value=n;saved=false;$('saveBtn').textContent=saveLabel();renderAcct();
   reportHead=[`Mojo Technique Review: ${exName}${setView==='side'?' (side-on)':setView==='front'?' (front-on)':''}`,`${name||'Client'}, ${date}`,`${n} reps, technique score ${n?avg+'%':'n/a'}`,lim.length?`Range limits: ${lim.join(', ')}`:''];
   reportText=[fixes.length?'Fixes:\n'+fixes.map(([k,v])=>`- ${CAT(k)}: ${T(k).replace(/\.$/,'')} (${v} of ${n} reps)`).join('\n'):'No technique flags',
     ...reps.map((r,i)=>`Rep ${i+1}: ${r.flags.length?r.flags.map(f=>T(f).replace(/\.$/,'')).join('; '):'clean'}`),checksText()].filter(Boolean).join('\n');
@@ -1336,9 +1349,9 @@ $('kg').addEventListener('input',updateVol);$('repsIn').addEventListener('input'
 for(const b of document.querySelectorAll('.step'))b.addEventListener('click',()=>{$('kg').value=Math.max(0,(+$('kg').value||0)+ +b.dataset.d);updateVol()});
 $('saveBtn').addEventListener('click',()=>{
   const kg=Math.max(0,+$('kg').value||0),rp=Math.round(+$('repsIn').value||0);
-  if(!rp){$('saveBtn').textContent='Add the reps first';setTimeout(()=>$('saveBtn').textContent='Save set to my progress',2000);return}
+  if(!rp){$('saveBtn').textContent='Add the reps first';setTimeout(()=>$('saveBtn').textContent=saveLabel(),2000);return}
   if(saved)return;const l=getLog(),ent={t:Date.now(),ex:exName,reps:rp,kg,score:curScore};l.push(ent);
-  if(setLog(l)){saved=true;cloudSave(ent,{view:setView});$('saveBtn').textContent='Saved! Do another set or check My progress';updateVol()}
+  if(setLog(l)){saved=true;cloudSave(ent,{view:setView});$('saveBtn').textContent=me?'Saved to your account':'Saved on this phone';updateVol();renderAcct()}
   else $('saveBtn').textContent="Couldn't save on this phone";
 });
 
